@@ -1,0 +1,29 @@
+const PATHS = {
+  left: 'M15 6l-6 6 6 6',
+  right: 'M9 6l6 6-6 6',
+  down: 'M6 9l6 6 6-6',
+  check: 'M5 12l5 5L20 7',
+  search: 'M10 17a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM21 21l-6-6',
+  calendar: 'M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM16 3v4M8 3v4M4 11h16',
+} as const;
+
+export function Icon({ name, size = 14 }: { name: keyof typeof PATHS; size?: number }) {
+  return (
+    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}
+
+/** The timer window's app icon. */
+export function Logo() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 1024 1024" aria-hidden="true">
+      <rect width="1024" height="1024" rx="224" fill="#1D9E75" />
+      <circle cx="512" cy="548" r="300" fill="none" stroke="#fff" strokeWidth="64" />
+      <rect x="472" y="150" width="80" height="110" rx="24" fill="#fff" />
+      <path d="M452 420 L452 676 L652 548 Z" fill="#fff" />
+    </svg>
+  );
+}

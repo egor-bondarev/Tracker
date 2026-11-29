@@ -1,3 +1,4 @@
+import json
 import uuid
 from datetime import datetime, timedelta
 
@@ -173,3 +174,31 @@ def test_graphql_lists_users_and_filters_by_user(cleanup, other_user):
     only_mine = query(f", userId: {users.TEST_USER_ID}")["tasksInPeriod"]
     assert mine["id"] in [t["id"] for t in only_mine]
     assert all(t["userId"] == users.TEST_USER_ID for t in only_mine)
+
+
+@allure.epic("Component tests")
+@allure.feature("Analytics")
+def test_graphql_search_by_description(cleanup):
+    tag = unique("srch")
+    descriptions = [f"Отчёт {tag}", f"отчёт {tag} b", f"{tag} 50%_done", f"{tag} 50x-done"]
+    created = {}
+    for description in descriptions:
+        response = call("PUT", f"/tasks/by-client-id/{uuid.uuid4()}", json={
+            "description": description, "start_timestamp": str(START),
+            "finish_timestamp": str(START + timedelta(minutes=1))})
+        assert response.status_code == status.HTTP_201_CREATED, response.text
+        cleanup["tasks"].append(response.json()["id"])
+        created[description] = response.json()["id"]
+
+    def found(search):
+        body = {"query": f'''{{ tasksInPeriod(startDate: "{START.date()}", endDate: "{START.date()} 23:59:59",
+                userId: {users.TEST_USER_ID}, search: {json.dumps(search)}) {{ id description }} }}'''}
+        result = requests.post(GRAPHQL_URL, json=body, timeout=TIMEOUT).json()
+        assert not result.get("errors"), result
+        return {t["description"] for t in result["data"]["tasksInPeriod"]}
+
+    assert found(f"ОТЧЁТ {tag}") == {f"Отчёт {tag}", f"отчёт {tag} b"}
+    # % and _ are plain characters, not LIKE wildcards.
+    assert found(f"{tag} 50%_") == {f"{tag} 50%_done"}
+    assert found(f"  {tag}  ") == set(descriptions)
+    assert found("") >= set(descriptions)

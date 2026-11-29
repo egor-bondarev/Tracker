@@ -41,11 +41,22 @@ This is a task tracking application built with a FastAPI backend, PostgreSQL dat
     make run_tracker
     ```
 
-3. **Open the React web interface** at http://localhost:8080. Compose builds the
-   React bundle and Nginx forwards `/graphql` to the analytics service on the
-   Compose network. For local frontend development, `npm ci && npm start` from
-   `web_ui/tracker-client` starts a dev server on port 3000 and proxies to analytics
-   on host port 8001.
+3. **Open the web analytics** at http://localhost:8080. Compose builds the
+   React (Vite) bundle and Nginx forwards `/graphql` to the analytics service and
+   `/api` to the record service. For frontend development run `npm ci && npm run dev`
+   in `web_ui/tracker-client`: the dev server on port 3000 proxies `/graphql` and
+   `/api` to http://127.0.0.1:8080 (set `TRACKER_SERVER` for another address);
+   `npm test` runs the period and aggregation tests. Until sign-in arrives the page
+   shows every user's tasks; `?user=<id>` narrows it to one user.
+
+   To fill a local stack with demo tasks (a `demo` user, the last 60 days):
+
+   ```bash
+   docker compose exec record_service python -m tracker_db.demo_seed
+   docker compose exec record_service python -m tracker_db.demo_seed --days 90 --replace
+   ```
+
+   It never touches other users and refuses the `owner` user.
 
 4. **Run the desktop timer**: see [desktop/README.md](desktop/README.md) (Tauri;
    Windows and macOS installers are built by CI). On first start enter the web
@@ -56,7 +67,9 @@ This is a task tracking application built with a FastAPI backend, PostgreSQL dat
 1. In the desktop window type your task description, pick a category and press ▶.
 2. After finishing your task press ■.
 3. If you forgot to start your task, type the description and press the second ■: the task starts where your previous task finished.
-4. To see your tasks list go to web ui (http://localhost:8080), set start and finish time by mask "YYYY-MM-DD hh:mm:ss" and click "Show Tasks".
+4. To see your time go to the web UI (http://localhost:8080): pick a period, click
+   categories to filter by them and click the *Описание* column header to search
+   task descriptions.
 
 ### Users and tokens
 
