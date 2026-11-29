@@ -222,6 +222,15 @@ export default function App() {
     }
   }
 
+  // The opener scope allows http(s) URLs only (opener:allow-default-urls); say why if it fails.
+  async function onOpenAnalytics() {
+    try {
+      await openUrl(api.analyticsUrl);
+    } catch (e) {
+      await message(`Не удалось открыть ${api.analyticsUrl}: ${String(e)}`, { title: 'Аналитика', kind: 'error' });
+    }
+  }
+
   async function onImportLegacy() {
     setView('main');
     const folder = await open({ directory: true, title: 'Папка со старыми JSON' });
@@ -309,7 +318,7 @@ export default function App() {
               <ImportIcon />Импорт из старой версии
             </button>
             <button role="menuitem" disabled={!settings.serverUrl}
-              onClick={() => { setView('main'); void openUrl(api.analyticsUrl); }}>
+              onClick={() => { setView('main'); void onOpenAnalytics(); }}>
               <ChartIcon /><span className="grow">Открыть аналитику</span><ExternalIcon />
             </button>
             <button role="menuitem" onClick={() => setView('settings')}>
