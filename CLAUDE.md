@@ -7,9 +7,11 @@ Tracker API by hand (record API under `/api` or ports 8000/8001, analytics at
 `/graphql`, including `/ready` and `/openapi.json`).
 
 - **Direct API calls are forbidden.** Do not send requests to a Tracker server with
-  `curl`, `wget`, `httpie`, Python `requests`/`urllib`, `fetch`, a browser or
-  DevTools, or with ad-hoc scripts and temporary tests written for the occasion,
-  against any environment (local, Acer, CI). Use the collection:
+  `curl`, `wget`, `httpie`, Python `requests`/`urllib`, `fetch`, requests typed into
+  a browser's address bar or DevTools console, or ad-hoc scripts and temporary tests
+  written for the occasion, against any environment (local, Acer, CI). Opening and
+  clicking through the web UI (`:8080`) in a browser is fine: that is using the app,
+  and its requests are the app's own. Use the collection:
 
   ```bash
   cd bruno && npm ci   # once; the token of a Tracker user goes into bruno/.env (TRACKER_TOKEN)

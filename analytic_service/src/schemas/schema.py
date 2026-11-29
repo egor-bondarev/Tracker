@@ -5,6 +5,11 @@ from src.models import models
 from src.db import session
 
 
+def escape_like(text):
+    """Treat %, _ and the escape character in user input as plain characters."""
+    return text.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+
+
 class User(ObjectType):
     id = Int()
     name = String()
@@ -35,7 +40,7 @@ class Query(ObjectType):
     """Read-only analytics. Open inside the home network; userId narrows to one user."""
     users = List(User)
     tasks_in_period = List(Task, start_date=String(required=True), end_date=String(required=True),
-                           user_id=Int())
+                           user_id=Int(), search=String())
     categories = List(Category, include_archived=Boolean(default_value=False), user_id=Int())
 
     def resolve_users(self, info):
@@ -45,13 +50,19 @@ class Query(ObjectType):
         finally:
             db.close()
 
-    def resolve_tasks_in_period(self, info, start_date, end_date, user_id=None):
-        """Tasks started in the period that finished in it or are still running."""
+    def resolve_tasks_in_period(self, info, start_date, end_date, user_id=None, search=None):
+        """Tasks started in the period that finished in it or are still running.
+
+        `search` keeps tasks whose description contains the text, ignoring case.
+        """
         db: Session = session.SessionLocal()
         try:
             query = db.query(models.Task)
             if user_id is not None:
                 query = query.filter(models.Task.user_id == user_id)
+            if search and search.strip():
+                query = query.filter(
+                    models.Task.description.ilike(f'%{escape_like(search.strip())}%', escape='\\'))
             # The category is loaded eagerly: the session is closed before fields resolve.
             return query.options(joinedload(models.Task.category)).filter(
                 models.Task.start_timestamp >= start_date,

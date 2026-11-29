@@ -1,0 +1,46 @@
+meta {
+  name: Search tasks
+  type: graphql
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  query SearchTasks($startDate: String!, $endDate: String!, $search: String) {
+    tasksInPeriod(startDate: $startDate, endDate: $endDate, search: $search) {
+      id
+      description
+      startTimestamp
+      duration
+      category { id name }
+    }
+  }
+}
+
+body:graphql:vars {
+  {
+    "startDate": "2000-01-01 00:00:00",
+    "endDate": "2100-01-01 00:00:00",
+    "search": "{{search}}"
+  }
+}
+
+vars:pre-request {
+  search: отчёт
+}
+
+assert {
+  res.status: eq 200
+  res.body.errors: isUndefined
+  res.body.data.tasksInPeriod: isArray
+}
+
+docs {
+  Tasks whose description contains `search`, ignoring case; % and _ match literally.
+  Change `search` in this request's vars to look for other text.
+}
