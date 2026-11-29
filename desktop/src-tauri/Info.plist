@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <!-- Merged into the app's Info.plist by Tauri. macOS shows this text when it asks for
-       Local Network access, which the window needs to reach a server such as 192.168.0.38. -->
+       Local Network access, which the window needs to reach a server in the home network. -->
   <key>NSLocalNetworkUsageDescription</key>
   <string>Tracker отправляет записи о задачах на сервер в вашей домашней сети.</string>
 </dict>

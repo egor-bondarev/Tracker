@@ -428,7 +428,7 @@ function SettingsView({ settings, lastSyncAt, onSave, onBack }: {
       </div>
       <div className="body">
         <p className="label">Адрес сервера</p>
-        <input value={serverUrl} placeholder="http://192.168.0.38:8080" autoFocus
+        <input value={serverUrl} placeholder="http://адрес-сервера:8080" autoFocus
           onChange={(e) => { setServerUrl(e.target.value); setCheck('idle'); }} />
         {serverUrl && !valid && <p className="hint error">Адрес начинается с http:// или https://</p>}
         <p className="label">Токен</p>
