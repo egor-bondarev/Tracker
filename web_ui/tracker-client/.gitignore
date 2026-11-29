@@ -1,2 +1,5 @@
 node_modules/
 dist/
+
+# The root .gitignore ignores Python build lib/ dirs; this one is source.
+!src/lib/
