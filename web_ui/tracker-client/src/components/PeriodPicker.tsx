@@ -47,9 +47,9 @@ export function PeriodPicker({ period, today, onChange }: Props) {
       <button className="btn icon-btn" aria-label="Предыдущий период" onClick={() => shift(-1)}>
         <Icon name="left" />
       </button>
-      <button className="btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button className="btn period-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="calendar" />
-        <span>{periodLabel(period, today)}</span>
+        <span className="period-label" title={periodLabel(period, today)}>{periodLabel(period, today)}</span>
         <Icon name="down" />
       </button>
       <button className="btn icon-btn" aria-label="Следующий период" disabled={!canGoForward(period, today)}
