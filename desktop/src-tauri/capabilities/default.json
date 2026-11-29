@@ -11,6 +11,7 @@
     "dialog:allow-ask",
     "dialog:allow-message",
     "opener:allow-open-url",
+    "opener:allow-default-urls",
     {
       "identifier": "http:default",
       "allow": [
