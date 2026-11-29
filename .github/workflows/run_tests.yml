@@ -49,12 +49,12 @@ jobs:
           ref: gh-pages
           path: gh-pages
 
+      # Plain Allure CLI on the runner's Java: the former Docker action pulled its image
+      # from public.ecr.aws and failed the whole job when that answered 429.
       - name: Build test report
-        uses: simple-elf/allure-report-action@master
-        with:
-          allure_results: allure-results
-          allure_history: allure-history
-          keep_reports: 20
+        env:
+          KEEP_REPORTS: 20
+        run: .github/scripts/allure-report.sh
 
       - name: Publish test report
         uses: peaceiris/actions-gh-pages@v3
