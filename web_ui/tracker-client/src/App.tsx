@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CategoryList } from './components/CategoryList';
 import { FilterTags } from './components/FilterTags';
-import { Logo } from './components/Icon';
+import { Icon, Logo } from './components/Icon';
 import { PeriodPicker } from './components/PeriodPicker';
 import { TaskTable } from './components/TaskTable';
 import {
@@ -73,19 +73,21 @@ export default function App() {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: 'date', dir: -1 });
   const [shown, setShown] = useState(PAGE);
+  // Bumped by the refresh button to fetch the same period again.
+  const [reload, setReload] = useState(0);
 
   const range = periodRange(period, now);
   const first = isoDate(range.start);
   const last = isoDate(range.end);
   const query = useDebounced(search.trim(), 300);
 
-  const categories = useLoad<Category[]>([], (signal) => fetchCategories(userId, signal), [userId]);
+  const categories = useLoad<Category[]>([], (signal) => fetchCategories(userId, signal), [userId, reload]);
   const periodTasks = useLoad<Task[]>([], (signal) => fetchTasks(first, last, { userId, signal }),
-    [first, last, userId, today]);
+    [first, last, userId, today, reload]);
   // The search runs on the server; the category block keeps showing the whole period.
   const found = useLoad<Task[] | null>(null,
     (signal) => (query ? fetchTasks(first, last, { userId, search: query, signal }) : null),
-    [first, last, userId, query, today]);
+    [first, last, userId, query, today, reload]);
 
   useEffect(() => setShown(PAGE), [first, last, selected, query, sort]);
 
@@ -109,12 +111,17 @@ export default function App() {
   }));
 
   const error = periodTasks.error || found.error || categories.error;
+  const loading = periodTasks.loading || (Boolean(query) && found.loading);
 
   return (
     <div className="page">
       <header className="top">
         <div className="brand"><Logo /><span>Tracker</span></div>
         <PeriodPicker period={period} today={now} onChange={setPeriod} />
+        <button className="btn icon-btn" title="Обновить" aria-label="Обновить" disabled={loading}
+          onClick={() => setReload((n) => n + 1)}>
+          <span className={loading ? 'spin' : undefined}><Icon name="refresh" /></span>
+        </button>
       </header>
 
       {error && <div className="panel error" role="alert">Не удалось загрузить данные: {error}</div>}
