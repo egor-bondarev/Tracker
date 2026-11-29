@@ -60,7 +60,7 @@ This is a task tracking application built with a FastAPI backend, PostgreSQL dat
 
 4. **Run the desktop timer**: see [desktop/README.md](desktop/README.md) (Tauri;
    Windows and macOS installers are built by CI). On first start enter the web
-   address, e.g. `http://192.168.0.38:8080`.
+   address of the machine running the stack, e.g. `http://<server>:8080`.
 
 ## Usage
 

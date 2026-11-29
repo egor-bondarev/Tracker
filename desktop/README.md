@@ -16,7 +16,7 @@ PyQt window (`desktop_gui/`, see git history).
 - **Settings** (server address, token, sync interval) live in `settings.json`. Both files are
   in the app data directory: `%APPDATA%\io.github.egorbondarev.tracker\` on Windows,
   `~/Library/Application Support/io.github.egorbondarev.tracker/` on macOS.
-- **One address**: the server address is the web UI, e.g. `http://192.168.0.38:8080`.
+- **One address**: the server address is the web UI, e.g. `http://<server>:8080`.
   nginx proxies the record API under `/api`; *Открыть аналитику* opens the address.
 - **Token**: every record API call except `/api/ready` sends
   `Authorization: Bearer <token>`, and each user sees only their own tasks and

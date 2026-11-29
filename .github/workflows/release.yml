@@ -1,4 +1,4 @@
-name: Publish Tracker release images
+name: Publish release images
 on:
   push:
     branches: [main]
@@ -102,7 +102,7 @@ jobs:
       - name: Upload the release manifest
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: acer-release-${{ github.run_attempt }}
+          name: release-manifest-${{ github.run_attempt }}
           path: ${{ runner.temp }}/release.json
           if-no-files-found: error
           retention-days: 30

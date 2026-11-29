@@ -12,7 +12,9 @@ pinned Bruno CLI.
 
 `write` leaves nothing behind.
 
-Environments: `local` (`http://127.0.0.1:8080`) and `acer` (`http://192.168.0.38:8080`).
+Environments: `local` (`http://127.0.0.1:8080`) and `acer`, the home server. The
+repository is public, so the `acer` address is not committed: set
+`ACER_URL=http://<server>:8080` in `bruno/.env` next to the token.
 
 ## Token
 
