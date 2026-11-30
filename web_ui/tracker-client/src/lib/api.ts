@@ -6,41 +6,59 @@ export interface Category {
   archived: boolean;
 }
 
+export interface User {
+  id: number;
+  name: string;
+}
+
+/** The server refused the token: it is missing, wrong, or was replaced. */
+export class AuthError extends Error {}
+
 /** GraphQL lives on the same origin: nginx (and the Vite dev proxy) route /graphql. */
-async function graphql<T>(query: string, variables: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+export async function graphql<T>(
+  token: string, query: string, variables: Record<string, unknown>, signal?: AbortSignal,
+): Promise<T> {
   const response = await fetch('/graphql', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ query, variables }),
     signal,
   });
   if (!response.ok) throw new Error(`Сервер ответил ${response.status}`);
   const body = await response.json();
-  if (body.errors?.length) throw new Error(body.errors[0].message ?? 'Ошибка запроса');
+  const errors: { message?: string; extensions?: { code?: string } }[] = body.errors ?? [];
+  if (errors.some((e) => e.extensions?.code === 'UNAUTHENTICATED')) throw new AuthError('Неверный токен');
+  if (errors.length) throw new Error(errors[0].message ?? 'Ошибка запроса');
   return body.data as T;
 }
 
-const TASKS = `query Tasks($start: String!, $end: String!, $userId: Int, $search: String) {
-  tasksInPeriod(startDate: $start, endDate: $end, userId: $userId, search: $search) {
+const ME = 'query Me { me { id name } }';
+
+const TASKS = `query Tasks($start: String!, $end: String!, $search: String) {
+  tasksInPeriod(startDate: $start, endDate: $end, search: $search) {
     id description startTimestamp finishTimestamp categoryId category { id name }
   }
 }`;
 
-const CATEGORIES = `query Categories($userId: Int) {
-  categories(includeArchived: true, userId: $userId) { id name archived }
-}`;
+const CATEGORIES = 'query Categories { categories(includeArchived: true) { id name archived } }';
 
-/** Tasks started from the first day 00:00 to the last day 23:59:59. */
+/** The token's owner; AuthError when the server does not accept the token. */
+export async function fetchMe(token: string, signal?: AbortSignal): Promise<User> {
+  const data = await graphql<{ me: User }>(token, ME, {}, signal);
+  return data.me;
+}
+
+/** The user's tasks started from the first day 00:00 to the last day 23:59:59. */
 export async function fetchTasks(
-  first: string, last: string, opts: { userId?: number; search?: string; signal?: AbortSignal } = {},
+  token: string, first: string, last: string, opts: { search?: string; signal?: AbortSignal } = {},
 ): Promise<Task[]> {
-  const data = await graphql<{ tasksInPeriod: RawTask[] }>(TASKS, {
-    start: first, end: `${last} 23:59:59`, userId: opts.userId ?? null, search: opts.search || null,
+  const data = await graphql<{ tasksInPeriod: RawTask[] }>(token, TASKS, {
+    start: first, end: `${last} 23:59:59`, search: opts.search || null,
   }, opts.signal);
   return data.tasksInPeriod.map(toTask);
 }
 
-export async function fetchCategories(userId?: number, signal?: AbortSignal): Promise<Category[]> {
-  const data = await graphql<{ categories: Category[] }>(CATEGORIES, { userId: userId ?? null }, signal);
+export async function fetchCategories(token: string, signal?: AbortSignal): Promise<Category[]> {
+  const data = await graphql<{ categories: Category[] }>(token, CATEGORIES, {}, signal);
   return data.categories;
 }

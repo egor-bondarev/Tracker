@@ -184,3 +184,23 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
   tbody td:nth-child(2) { white-space: normal; }
   .search-pop { width: 240px; }
 }
+
+.user { position: relative; }
+.user-btn { max-width: 14em; }
+.user-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-menu { min-width: 160px; }
+.user-menu .item { align-items: center; }
+
+.signin-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.signin { width: 100%; max-width: 360px; padding: 20px; display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.signin .brand { margin: 0; }
+.signin .hint { margin: 0; }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-2); }
+.token-input { display: flex; gap: 6px; }
+.token-input input {
+  flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 8px;
+  background: var(--surface); color: var(--text); font-family: var(--mono); font-size: 13px;
+}
+.token-input input[aria-invalid='true'] { border-color: var(--danger); }
+.token-input .btn[aria-pressed='true'] { color: var(--accent); }
+.signin .btn.primary { padding: 8px 10px; }

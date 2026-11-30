@@ -1,0 +1,33 @@
+meta {
+  name: Analytics refuses a wrong token
+  type: graphql
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+headers {
+  Authorization: Bearer not-a-tracker-token
+}
+
+body:graphql {
+  {
+    me { id }
+    categories { id }
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.data.me: isNull
+  res.body.data.categories: isNull
+  res.body.errors[0].extensions.code: eq UNAUTHENTICATED
+}
+
+docs {
+  Analytics shows only the data of the token's owner; without a valid token it shows nothing.
+}

@@ -4,7 +4,8 @@ headers {
 
 docs {
   Tracker API through the web address: the record API under /api, analytics at /graphql.
-  The record API needs a user token: put TRACKER_TOKEN=... in bruno/.env (not committed).
+  Both act for the user of TRACKER_TOKEN: put TRACKER_TOKEN=... in bruno/.env (not committed).
+  Only /api/ready and the GraphQL `ready` field need no token.
   The folder `read` only reads. The folder `write` creates, changes and deletes data:
   run it against `local`, not against a server with real data.
 }

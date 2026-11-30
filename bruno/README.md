@@ -18,7 +18,7 @@ repository is public, so the `acer` address is not committed: set
 
 ## Token
 
-The record API acts for one user, identified by a token. Create a user (or a new
+The record API and analytics act for one user, identified by a token. Create a user (or a new
 token for an existing one) with the admin command in the record service container,
 then put the token into `bruno/.env`, which is not committed:
 
@@ -28,7 +28,7 @@ cp bruno/.env.example bruno/.env   # then set TRACKER_TOKEN=<printed token>
 ```
 
 Every request sends it as `Authorization: Bearer {{process.env.TRACKER_TOKEN}}`
-(set in `collection.bru`). Analytics (`/graphql`) and `/api/ready` need no token.
+(set in `collection.bru`). Only `/api/ready` and the GraphQL `ready` field need no token.
 Use a separate user for the collection on Acer, not a real person's token.
 
 ## Terminal

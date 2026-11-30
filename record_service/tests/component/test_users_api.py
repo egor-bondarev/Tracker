@@ -151,29 +151,69 @@ def test_delete_category_with_tasks_needs_detach(cleanup):
     assert kept.json()["category_id"] is None
 
 
+def graphql(query, token=None, headers=None):
+    """The GraphQL response body; acts for the test user unless headers are given."""
+    if headers is None:
+        headers = bearer(token or users.TEST_TOKEN)
+    response = requests.post(GRAPHQL_URL, json={"query": query}, headers=headers, timeout=TIMEOUT)
+    assert response.status_code == status.HTTP_200_OK, response.text
+    return response.json()
+
+
 @allure.epic("Component tests")
 @allure.feature("Analytics")
-def test_graphql_lists_users_and_filters_by_user(cleanup, other_user):
+def test_graphql_shows_only_the_token_users_data(cleanup, other_user):
     other_id, other_token = other_user
-    mine = new_task(cleanup)
+    category = new_category(cleanup)
+    mine = new_task(cleanup, category["id"])
+    theirs_category = new_category(cleanup, token=other_token)
     theirs = new_task(cleanup, token=other_token)
+    query = f'''{{
+        me {{ id }}
+        tasksInPeriod(startDate: "{START.date()}", endDate: "{START.date()} 23:59:59") {{ id userId }}
+        categories(includeArchived: true) {{ id }}
+    }}'''
 
-    def query(user_filter):
-        body = {"query": f'''{{
-            users {{ id name }}
-            tasksInPeriod(startDate: "{START.date()}", endDate: "{START.date()} 23:59:59"{user_filter}) {{ id userId }}
-        }}'''}
-        result = requests.post(GRAPHQL_URL, json=body, timeout=TIMEOUT).json()
+    for token, user_id, task, own_category, foreign in [
+            (users.TEST_TOKEN, users.TEST_USER_ID, mine, category, (theirs, theirs_category)),
+            (other_token, other_id, theirs, theirs_category, (mine, category))]:
+        result = graphql(query, token)
         assert not result.get("errors"), result
-        return result["data"]
+        data = result["data"]
+        assert data["me"]["id"] == user_id
+        task_ids = {t["id"] for t in data["tasksInPeriod"]}
+        assert task["id"] in task_ids and foreign[0]["id"] not in task_ids
+        assert all(t["userId"] == user_id for t in data["tasksInPeriod"])
+        category_ids = {c["id"] for c in data["categories"]}
+        assert own_category["id"] in category_ids and foreign[1]["id"] not in category_ids
 
-    everyone = query("")
-    assert {users.TEST_USER_ID, other_id} <= {u["id"] for u in everyone["users"]}
-    assert {mine["id"], theirs["id"]} <= {t["id"] for t in everyone["tasksInPeriod"]}
 
-    only_mine = query(f", userId: {users.TEST_USER_ID}")["tasksInPeriod"]
-    assert mine["id"] in [t["id"] for t in only_mine]
-    assert all(t["userId"] == users.TEST_USER_ID for t in only_mine)
+@allure.epic("Component tests")
+@allure.feature("Analytics")
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer wrong"},
+                                     {"Authorization": "Basic abc"}, {"Authorization": "Bearer"}])
+@pytest.mark.parametrize("field", [
+    "me { id }",
+    'tasksInPeriod(startDate: "2000-01-01", endDate: "2100-01-01") { id }',
+    "categories { id }",
+])
+def test_graphql_without_a_valid_token_returns_no_data(headers, field):
+    result = graphql(f"{{ {field} }}", headers=headers)
+    assert list(result["data"].values()) == [None], result
+    assert [e["extensions"]["code"] for e in result["errors"]] == ["UNAUTHENTICATED"]
+
+
+@allure.epic("Component tests")
+@allure.feature("Analytics")
+def test_graphql_ready_needs_no_token():
+    assert graphql("{ ready }", headers={}) == {"data": {"ready": True}}
+
+
+@allure.epic("Component tests")
+@allure.feature("Analytics")
+def test_graphql_no_longer_filters_by_user_id():
+    result = graphql(f"{{ categories(userId: {users.TEST_USER_ID}) {{ id }} }}")
+    assert result.get("errors"), result
 
 
 @allure.epic("Component tests")
@@ -191,9 +231,8 @@ def test_graphql_search_by_description(cleanup):
         created[description] = response.json()["id"]
 
     def found(search):
-        body = {"query": f'''{{ tasksInPeriod(startDate: "{START.date()}", endDate: "{START.date()} 23:59:59",
-                userId: {users.TEST_USER_ID}, search: {json.dumps(search)}) {{ id description }} }}'''}
-        result = requests.post(GRAPHQL_URL, json=body, timeout=TIMEOUT).json()
+        result = graphql(f'''{{ tasksInPeriod(startDate: "{START.date()}", endDate: "{START.date()} 23:59:59",
+                search: {json.dumps(search)}) {{ id description }} }}''')
         assert not result.get("errors"), result
         return {t["description"] for t in result["data"]["tasksInPeriod"]}
 

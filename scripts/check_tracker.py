@@ -41,18 +41,14 @@ def check_tracker(web_url, record_url, timeout=3):
             isinstance(result, dict)
             and not result.get("errors")
             and isinstance(result.get("data"), dict)
-            and isinstance(result["data"].get("tasksInPeriod"), list)
+            and result["data"].get("ready") is True
         )
 
     check("web", web_url + "/", lambda body: b'id="root"' in body,
           "Tracker page was not found")
+    # `ready` needs no token: it only checks that analytics can read the database.
     check("analytics_db", web_url + "/graphql", analytics_ok,
-          "GraphQL did not return a task list", {
-              "query": (
-                  '{ tasksInPeriod(startDate: "2100-01-01 00:00:00", '
-                  'endDate: "2100-01-01 00:00:01") { id } }'
-              )
-          })
+          "GraphQL did not report readiness", {"query": "{ ready }"})
     check("record_db", record_url + "/ready",
           lambda body: json.loads(body) == {"status": "ready"},
           "Record API did not report readiness")
