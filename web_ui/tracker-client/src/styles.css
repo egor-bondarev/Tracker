@@ -163,8 +163,41 @@ tfoot td {
 }
 tfoot td:last-child { font-size: 13px; }
 /* Round the shaded row with the panel when no "Показать ещё" follows it. */
-.panel > table:last-child tfoot td:first-child { border-bottom-left-radius: 11px; }
-.panel > table:last-child tfoot td:last-child { border-bottom-right-radius: 11px; }
+.panel > .table-scroll:last-child tfoot td:first-child { border-bottom-left-radius: 11px; }
+.panel > .table-scroll:last-child tfoot td:last-child { border-bottom-right-radius: 11px; }
+
+/* Columns keep the widths the user gave them; a wider table scrolls inside the panel. */
+.table-scroll { overflow-x: auto; }
+.filler { padding: 0 !important; }
+th[draggable='true'] { cursor: grab; }
+th.dragging { opacity: 0.45; }
+th.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
+th.drop-after { box-shadow: inset -3px 0 0 var(--accent); }
+.col-grip {
+  position: absolute; top: 0; right: -4px; bottom: 0; width: 8px; z-index: 2;
+  cursor: col-resize; touch-action: none;
+}
+.col-grip::after {
+  content: ''; position: absolute; top: 25%; bottom: 25%; left: 3px; width: 2px; border-radius: 1px;
+  background: var(--border-strong); opacity: 0; transition: opacity 0.1s;
+}
+th:hover .col-grip::after, .col-grip:hover::after { opacity: 1; }
+body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-select: none; }
+
+.columns { position: relative; }
+.columns-menu { top: calc(100% + 6px); right: 0; width: 250px; padding: 8px; }
+.columns-title { margin: 0 4px 6px; font-size: 12px; font-weight: 600; }
+.columns-menu ul { list-style: none; margin: 0; padding: 0; }
+.columns-menu li { display: flex; align-items: center; gap: 2px; padding: 2px 4px; border-radius: 6px; }
+.columns-menu li:hover { background: var(--hover); }
+.columns-menu li.off label { color: var(--text-2); }
+.columns-menu label { flex: 1; display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; cursor: pointer; }
+.columns-menu input { margin: 0; accent-color: var(--accent); }
+.columns-menu .move {
+  display: inline-flex; padding: 4px; border: 0; border-radius: 4px; background: none; color: var(--text-2); cursor: pointer;
+}
+.columns-menu .move:hover:not(:disabled) { background: var(--border); color: var(--text); }
+.columns-menu .move:disabled { opacity: 0.3; cursor: default; }
 mark { background: var(--mark); color: inherit; border-radius: 2px; }
 .search-pop { top: calc(100% + 4px); left: 8px; width: 280px; padding: 10px; font-weight: 400; color: var(--text); }
 .search-pop input { width: 100%; margin-bottom: 8px; }
@@ -178,10 +211,13 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
   .card + .card { border-left: 0; border-top: 1px solid var(--border); }
   .val { font-size: 20px; }
   th, td { padding-left: 8px; padding-right: 8px; }
-  /* Without the start–finish column the rest fits a phone; descriptions wrap. */
-  table { table-layout: auto; }
-  .time-col { display: none; }
-  tbody td:nth-child(2) { white-space: normal; }
+  /* Without the start–finish column the rest fits a phone; descriptions wrap. Saved
+     widths are for wide screens and dragging is not offered here. */
+  table.task-table { table-layout: auto; min-width: 0 !important; }
+  .task-table col { width: auto !important; }
+  .time-col, .filler, .col-grip { display: none; }
+  .task-table th { cursor: default; }
+  tbody td.desc-col { white-space: normal; }
   .search-pop { width: 240px; }
 }
 
