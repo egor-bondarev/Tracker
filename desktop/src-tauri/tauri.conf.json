@@ -13,11 +13,12 @@
     "windows": [
       {
         "title": "Tracker",
-        "width": 300,
-        "height": 190,
-        "minWidth": 260,
-        "minHeight": 170,
-        "resizable": true
+        "width": 190,
+        "height": 70,
+        "minWidth": 170,
+        "resizable": true,
+        "maximizable": false,
+        "alwaysOnTop": true
       }
     ],
     "security": {

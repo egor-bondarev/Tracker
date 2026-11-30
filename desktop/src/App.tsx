@@ -10,7 +10,7 @@ import {
 } from './lib/queue';
 import { loadSettings, loadState, readLegacyDir, saveSettings, saveState } from './lib/storage';
 import { syncPending } from './lib/sync';
-import { formatElapsed, fromStamp, stampFromServer, toStamp } from './lib/time';
+import { stampFromServer, toStamp } from './lib/time';
 import {
   DEFAULT_SETTINGS, EMPTY_STATE, type Category, type LocalState, type Settings,
 } from './lib/types';
@@ -21,6 +21,10 @@ import {
 
 type View = 'main' | 'menu' | 'settings';
 const NEW_CATEGORY = 'new';
+/** Category names as long as the server accepts. */
+const CATEGORY_NAME_LENGTH = 100;
+/** Narrowest window per view, in logical pixels; settings and the menu need more room. */
+const MIN_WIDTH: Record<View, number> = { main: 170, menu: 220, settings: 280 };
 const pluralTasks = (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'запись' : 'записи'}`;
 const CHECK_TOKEN = 'Проверь токен в настройках';
 
@@ -35,7 +39,6 @@ export default function App() {
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [newCategory, setNewCategory] = useState<string | null>(null);
   const [categoryError, setCategoryError] = useState('');
-  const [now, setNow] = useState(() => Date.now());
   // The server refused the token (or there is none): sending waits until it is fixed.
   const [authFailed, setAuthFailedValue] = useState(false);
   const authFailedRef = useRef(false);
@@ -44,35 +47,46 @@ export default function App() {
     setAuthFailedValue(value);
   }, []);
 
-  // The window follows its content: compact for the timer, taller for settings and menu.
+  // The window height follows the content; the user only changes the width. The main
+  // view's width is kept while a wider view (settings, menu) is open.
   const appRef = useRef<HTMLDivElement>(null);
+  const mainWidth = useRef<number | null>(null);
+  // Window height the page does not get (the macOS title bar), measured once before any fit.
+  const chrome = useRef<Promise<number> | null>(null);
   useEffect(() => {
     const node = appRef.current;
     if (!node) return;
-    // Requested size minus the content height it produced (the title bar on some platforms).
-    let offset = 0;
-    let requested: number | null = null;
-    const contentHeight = () => Math.ceil(node.getBoundingClientRect().height);
+    chrome.current ??= invoke<number>('inner_height')
+      .then((inner) => Math.max(0, Math.round(inner - window.innerHeight)))
+      .catch(() => 0);
+    const minWidth = MIN_WIDTH[view];
+    let width: number | null = null;
+    if (view === 'main') {
+      width = mainWidth.current;
+      mainWidth.current = null;
+    } else if (mainWidth.current === null) {
+      mainWidth.current = window.innerWidth;
+    }
+    // Only a new content height is sent, so the window's own resize never triggers another.
+    let sent: number | null = null;
     const fit = () => {
-      const height = contentHeight();
-      if (Math.abs(window.innerHeight - height) <= 1) return;
-      requested = height + offset;
-      invoke('fit_window', { width: window.innerWidth, height: requested }).catch(console.error);
-    };
-    const onResize = () => {
-      if (requested === null) return;
-      offset = requested - window.innerHeight;
-      requested = null;
-      fit();
+      const height = Math.ceil(node.getBoundingClientRect().height);
+      if (height === sent) return;
+      sent = height;
+      const request = width;
+      width = null;
+      void chrome.current!.then((extra) => invoke('fit_window',
+        { height: height + extra, minWidth, width: request })).catch(console.error);
     };
     const observer = new ResizeObserver(fit);
     observer.observe(node);
-    window.addEventListener('resize', onResize);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', onResize);
-    };
-  }, [loaded]);
+    return () => observer.disconnect();
+  }, [loaded, view]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    invoke('set_always_on_top', { on: settings.alwaysOnTop }).catch(console.error);
+  }, [loaded, settings.alwaysOnTop]);
 
   const api = useMemo(
     () => new TrackerApi(settings.serverUrl, tauriFetch, settings.token),
@@ -172,23 +186,17 @@ export default function App() {
   }, [loaded, settings.syncIntervalMinutes, runSync]);
 
   const running = activeTask(state);
-  useEffect(() => {
-    if (!running) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [running]);
 
   const pending = pendingTasks(state).length;
   const needsToken = authFailed || !settings.token;
   const unsent = pending > 0 ? `${pluralTasks(pending)} не отправлено` : '';
-  const dotTitle = needsToken ? [unsent, CHECK_TOKEN].filter(Boolean).join('. ') : unsent;
+  const problem = needsToken ? [unsent, CHECK_TOKEN].filter(Boolean).join('. ') : unsent;
   const input = { description: description.trim(), categoryId };
   const canStart = !running && input.description.length > 0;
 
   function onStart() {
     if (!canStart) return;
     setState(startTask(stateRef.current, input, toStamp(new Date()), crypto.randomUUID()));
-    setNow(Date.now());
     void runSync();
   }
 
@@ -252,7 +260,7 @@ export default function App() {
       const ids = new Map(categories.map((c) => [c.name.toLowerCase(), c.id]));
       for (const name of new Set(records.map((r) => r.category).filter(Boolean))) {
         if (!ids.has(name.toLowerCase())) {
-          const created = await api.createCategory(name.slice(0, 50));
+          const created = await api.createCategory(name.slice(0, CATEGORY_NAME_LENGTH));
           ids.set(name.toLowerCase(), created.id);
         }
       }
@@ -275,18 +283,18 @@ export default function App() {
   if (!loaded) return null;
 
   const categories = state.categories.filter((c) => !c.archived || c.id === categoryId);
-  const elapsed = running ? formatElapsed(now - fromStamp(running.start).getTime()) : '00:00:00';
 
   if (view === 'settings') {
     return (
       <div className="app" ref={appRef}>
         <SettingsView settings={settings} lastSyncAt={state.lastSyncAt}
           onBack={settings.serverUrl ? () => setView('main') : undefined}
-          onSave={async (next) => {
+          onChange={async (next) => {
             await saveSettings(next);
-            setAuthFailed(false);
+            if (next.serverUrl !== settings.serverUrl || next.token !== settings.token) {
+              setAuthFailed(false);
+            }
             setSettings(next);
-            setView('main');
           }} />
       </div>
     );
@@ -294,44 +302,19 @@ export default function App() {
 
   return (
     <div className="app" ref={appRef}>
-      <div className="bar">
-        <span className={running ? 'time running' : 'time'}>{elapsed}</span>
-        {pending > 0 || needsToken
-          ? <span className="dot" title={dotTitle} aria-label={dotTitle} />
-          : <span className="ok-icon" title="Всё отправлено" aria-label="Всё отправлено">
-              <CloudCheckIcon />
-            </span>}
-        <button className="icon-button ghost" aria-label="Меню" aria-expanded={view === 'menu'}
-          onClick={() => setView(view === 'menu' ? 'main' : 'menu')}>
-          <MenuIcon />
-        </button>
-      </div>
-
       <div className="body">
-        {view === 'menu' && (
-          <div className="menu" role="menu">
-            <button role="menuitem" onClick={() => { setView('main'); void runSync(true); }}>
-              <RefreshIcon /><span className="grow">Синхронизировать</span>
-              {pending > 0 && <span className="count">{pending}</span>}
-            </button>
-            <button role="menuitem" onClick={() => void onImportLegacy()}>
-              <ImportIcon />Импорт из старой версии
-            </button>
-            <button role="menuitem" disabled={!settings.serverUrl}
-              onClick={() => { setView('main'); void onOpenAnalytics(); }}>
-              <ChartIcon /><span className="grow">Открыть аналитику</span><ExternalIcon />
-            </button>
-            <button role="menuitem" onClick={() => setView('settings')}>
-              <SettingsIcon /><span className="grow">Настройки</span>
-              {needsToken && <span className="count">Проверь токен</span>}
-            </button>
-          </div>
-        )}
-
-        <input value={description} placeholder="Что делаешь?" maxLength={50}
-          disabled={!!running} autoFocus
-          onChange={(e) => setDescription(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') onStart(); }} />
+        <div className="row">
+          <input value={description} placeholder="Что делаешь?" maxLength={50}
+            disabled={!!running} autoFocus
+            onChange={(e) => setDescription(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') onStart(); }} />
+          <button className="icon-button ghost menu-button" aria-label={problem ? `Меню. ${problem}` : 'Меню'}
+            title={problem || undefined} aria-expanded={view === 'menu'}
+            onClick={() => setView(view === 'menu' ? 'main' : 'menu')}>
+            <MenuIcon />
+            {problem && <span className="badge" />}
+          </button>
+        </div>
 
         {newCategory === null
           ? (
@@ -363,7 +346,7 @@ export default function App() {
           : (
             <>
               <div className="row">
-                <input value={newCategory} placeholder="Название категории" maxLength={50}
+                <input value={newCategory} placeholder="Название категории" maxLength={CATEGORY_NAME_LENGTH}
                   autoFocus onChange={(e) => { setNewCategory(e.target.value); setCategoryError(''); }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') void onCreateCategory();
@@ -374,25 +357,72 @@ export default function App() {
               {categoryError && <p className="hint error">{categoryError}</p>}
             </>
           )}
+
+        {view === 'menu' && (
+          <div className="menu" role="menu">
+            <button role="menuitem" onClick={() => { setView('main'); void runSync(true); }}>
+              <RefreshIcon /><span className="grow">Синхронизировать</span>
+              {problem
+                ? <span className="status" title={problem}>
+                    {pending > 0 && <span className="count">{pending}</span>}
+                    <span className="dot" aria-label={problem} />
+                  </span>
+                : <span className="ok-icon" title="Всё отправлено" aria-label="Всё отправлено">
+                    <CloudCheckIcon />
+                  </span>}
+            </button>
+            <button role="menuitem" onClick={() => void onImportLegacy()}>
+              <ImportIcon />Импорт из старой версии
+            </button>
+            <button role="menuitem" disabled={!settings.serverUrl}
+              onClick={() => { setView('main'); void onOpenAnalytics(); }}>
+              <ChartIcon /><span className="grow">Открыть аналитику</span><ExternalIcon />
+            </button>
+            <button role="menuitem" onClick={() => setView('settings')}>
+              <SettingsIcon /><span className="grow">Настройки</span>
+              {needsToken && <span className="count">Проверь токен</span>}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function SettingsView({ settings, lastSyncAt, onSave, onBack }: {
+/** Pause after typing before an address or token is applied, so a sync does not start
+ * on every keystroke. Switches and lists apply at once. */
+const TYPING_PAUSE_MS = 600;
+
+function SettingsView({ settings, lastSyncAt, onChange, onBack }: {
   settings: Settings;
   lastSyncAt: string | null;
-  onSave: (settings: Settings) => Promise<void>;
+  /** Every setting applies as soon as it changes; there is no save button. */
+  onChange: (settings: Settings) => Promise<void>;
   onBack?: () => void;
 }) {
   const [serverUrl, setServerUrl] = useState(settings.serverUrl);
   const [token, setToken] = useState(settings.token);
   const [showToken, setShowToken] = useState(false);
   const [interval, setIntervalMinutes] = useState(settings.syncIntervalMinutes);
+  const [alwaysOnTop, setAlwaysOnTop] = useState(settings.alwaysOnTop);
   const [check, setCheck] = useState<'idle' | 'ok' | 'fail' | 'auth' | 'checking'>('idle');
   // Why the server check failed, shown under the message so a cause can be acted on.
   const [checkDetail, setCheckDetail] = useState('');
   const valid = /^https?:\/\/\S+$/.test(serverUrl.trim());
+
+  // What the form says now; an invalid address keeps the last good one.
+  const edited: Settings = {
+    serverUrl: valid ? serverUrl.trim() : settings.serverUrl, token: token.trim(),
+    syncIntervalMinutes: interval, alwaysOnTop,
+  };
+  const changed = (Object.keys(edited) as (keyof Settings)[]).some((k) => edited[k] !== settings[k]);
+  const typing = edited.serverUrl !== settings.serverUrl || edited.token !== settings.token;
+  const apply = () => { if (changed) void onChange(edited); };
+  useEffect(() => {
+    if (!changed) return;
+    const timer = setTimeout(apply, typing ? TYPING_PAUSE_MS : 0);
+    return () => clearTimeout(timer);
+  }); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reachability first (no token needed), then an authenticated call to check the token.
   async function onCheck() {
@@ -422,18 +452,13 @@ function SettingsView({ settings, lastSyncAt, onSave, onBack }: {
     <>
       <div className="bar">
         {onBack
-          ? <button className="icon-button ghost" title="Назад" aria-label="Назад" onClick={onBack}>
+          ? <button className="icon-button ghost" title="Назад" aria-label="Назад"
+              onClick={() => { apply(); onBack(); }}>
               <BackIcon />
             </button>
           : null}
         <span className="grow" />
         <button disabled={!valid} onClick={() => void onCheck()}>Проверить</button>
-        <button disabled={!valid}
-          onClick={() => void onSave({
-            serverUrl: serverUrl.trim(), token: token.trim(), syncIntervalMinutes: interval,
-          })}>
-          Сохранить
-        </button>
       </div>
       <div className="body">
         <p className="label">Адрес сервера</p>
@@ -466,6 +491,10 @@ function SettingsView({ settings, lastSyncAt, onSave, onBack }: {
           Записи отправляются сразу. Если сервер недоступен, они ждут повтора.
           Последняя синхронизация: {lastSyncAt ?? 'ещё не было'}.
         </p>
+        <label className="check">
+          <input type="checkbox" checked={alwaysOnTop} onChange={(e) => setAlwaysOnTop(e.target.checked)} />
+          Поверх всех окон
+        </label>
       </div>
     </>
   );

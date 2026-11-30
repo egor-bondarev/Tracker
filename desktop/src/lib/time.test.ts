@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatElapsed, fromStamp, stampFromServer, toStamp } from './time';
+import { fromStamp, stampFromServer, toStamp } from './time';
 
 describe('time', () => {
   it('turns server ISO times into window stamps', () => {
@@ -17,6 +17,5 @@ describe('time', () => {
   it('round-trips local dates', () => {
     const date = new Date(2026, 0, 2, 3, 4, 5);
     expect(fromStamp(toStamp(date)).getTime()).toBe(date.getTime());
-    expect(formatElapsed(25 * 3600_000 + 61_000)).toBe('25:01:01');
   });
 });
