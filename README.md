@@ -46,8 +46,9 @@ This is a task tracking application built with a FastAPI backend, PostgreSQL dat
    `/api` to the record service. For frontend development run `npm ci && npm run dev`
    in `web_ui/tracker-client`: the dev server on port 3000 proxies `/graphql` and
    `/api` to http://127.0.0.1:8080 (set `TRACKER_SERVER` for another address);
-   `npm test` runs the period and aggregation tests. Until sign-in arrives the page
-   shows every user's tasks; `?user=<id>` narrows it to one user.
+   `npm test` runs the unit tests. The page asks for a user token (see
+   [Users and tokens](#users-and-tokens)), keeps it in the browser until
+   **Выйти** in the user menu, and shows only that user's tasks and categories.
 
    To fill a local stack with demo tasks (a `demo` user, the last 60 days):
 
@@ -73,9 +74,9 @@ This is a task tracking application built with a FastAPI backend, PostgreSQL dat
 
 ### Users and tokens
 
-Every record API request except `/ready` acts for one user and must send
-`Authorization: Bearer <token>`; a user only sees and changes their own tasks and
-categories. Manage users with the admin command in the record service container
+Every record API request except `/ready`, and every analytics query except
+`ready`, acts for one user and must send `Authorization: Bearer <token>`; a user
+only sees and changes their own tasks and categories. Manage users with the admin command in the record service container
 (the token is printed once; only its hash is stored):
 
 ```bash
@@ -85,9 +86,7 @@ docker compose exec record_service python -m tracker_db.users token NAME   # new
 docker compose exec record_service python -m tracker_db.users rename OLD NEW
 ```
 
-Data created before users existed belongs to the user `owner`. Analytics
-(`/graphql`) stays readable without a token inside the home network and can be
-filtered with `userId`.
+Data created before users existed belongs to the user `owner`.
 
 ### Architecture
 #### **Record service:**
@@ -142,7 +141,10 @@ The web server also proxies this API under `/api/` (for example
     ```
 
 #### **Analytic service:**
-This service works with web ui and show tasks list via GraphQL request.
+This service works with web ui and show tasks list via GraphQL request. Queries
+return the data of the token's user; a missing or wrong token gives an error with
+`extensions.code` `UNAUTHENTICATED`. `{ ready }` needs no token and checks the
+database, for deployment probes. `{ me { id name } }` returns the token's user.
 
 **API Endpoints:**
 

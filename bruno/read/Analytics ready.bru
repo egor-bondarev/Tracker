@@ -1,0 +1,29 @@
+meta {
+  name: Analytics ready
+  type: graphql
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+headers {
+  Authorization: Bearer
+}
+
+body:graphql {
+  { ready }
+}
+
+assert {
+  res.status: eq 200
+  res.body.errors: isUndefined
+  res.body.data.ready: eq true
+}
+
+docs {
+  The database check behind analytics. Needs no token: deployment probes use it.
+}

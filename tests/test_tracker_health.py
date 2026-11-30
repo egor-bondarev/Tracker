@@ -12,7 +12,7 @@ class TrackerHealthTests(unittest.TestCase):
     def test_empty_database_can_still_be_ready(self):
         with patch.object(check_tracker, "request", side_effect=[
             b'<div id="root"></div>',
-            b'{"data":{"tasksInPeriod":[]}}',
+            b'{"data":{"ready":true}}',
             b'{"status":"ready"}',
             b'{"status":"ready"}',
         ]) as request:
@@ -24,14 +24,14 @@ class TrackerHealthTests(unittest.TestCase):
             ["http://web/", "http://web/graphql", "http://record/ready",
              "http://web/api/ready"],
         )
-        self.assertIn("tasksInPeriod", request.call_args_list[1].args[2]["query"])
+        self.assertEqual(request.call_args_list[1].args[2], {"query": "{ ready }"})
 
     def test_graphql_errors_and_record_failure_make_cli_exit_nonzero(self):
         output = io.StringIO()
         with patch("sys.argv", ["check_tracker.py"]), redirect_stdout(output):
             with patch.object(check_tracker, "request", side_effect=[
                 b'<div id="root"></div>',
-                b'{"errors":[{"message":"internal database details"}],"data":{"tasksInPeriod":null}}',
+                b'{"errors":[{"message":"internal database details"}],"data":{"ready":null}}',
                 HTTPError("http://record/ready", 503, "Unavailable", None, None),
                 b'{"status":"ready"}',
             ]):

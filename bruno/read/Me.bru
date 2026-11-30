@@ -1,0 +1,26 @@
+meta {
+  name: Me
+  type: graphql
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  { me { id name } }
+}
+
+assert {
+  res.status: eq 200
+  res.body.errors: isUndefined
+  res.body.data.me.id: isNumber
+  res.body.data.me.name: isString
+}
+
+docs {
+  The user whose token is in TRACKER_TOKEN. The web page signs in with this query.
+}
