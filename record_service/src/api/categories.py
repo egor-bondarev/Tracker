@@ -19,12 +19,19 @@ def list_categories(include_archived: bool = False, db: Session = Depends(sessio
     return category.list_categories(db, include_archived, user_id=user.id)
 
 
-@router.post('', response_model=schemas.CategoryResponse, status_code=status.HTTP_201_CREATED)
-def create_category(item: schemas.CategoryCreate, db: Session = Depends(session.get_db),
+@router.post('', response_model=schemas.CategoryResponse, status_code=status.HTTP_201_CREATED,
+             responses={200: {'description': 'An archived category with this name is active again',
+                              'model': schemas.CategoryResponse}})
+def create_category(item: schemas.CategoryCreate, response: Response,
+                    db: Session = Depends(session.get_db),
                     user: models.User = Depends(current_user)):
-    ''' Create a category; names are unique per user. '''
+    ''' Create a category; names are unique per user ignoring case (409 for an active one).
+    A name matching an archived category makes that category active again: 200 instead of 201. '''
     with http_errors():
-        return category.create_category(db, item, user_id=user.id)
+        created, is_new = category.create_or_revive_category(db, item, user_id=user.id)
+    if not is_new:
+        response.status_code = status.HTTP_200_OK
+    return created
 
 
 @router.patch('/{category_id}', response_model=schemas.CategoryResponse)

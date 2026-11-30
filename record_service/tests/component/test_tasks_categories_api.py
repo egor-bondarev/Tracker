@@ -70,6 +70,48 @@ def test_category_lifecycle(cleanup):
 
 @allure.epic("Component tests")
 @allure.feature("API")
+@allure.story("Categories")
+def test_category_names_ignore_case_and_revive_archived(cleanup):
+    def post(name):
+        return requests.post(f"{BASE_URL}/categories", json={"name": name},
+                             headers=users.auth_header(), timeout=TIMEOUT)
+
+    created = post(f"Учёба {unique('cat')}")
+    assert created.status_code == status.HTTP_201_CREATED, created.text
+    category = created.json()
+    cleanup["categories"].append(category["id"])
+
+    duplicate = post(category["name"].upper())
+    assert duplicate.status_code == status.HTTP_409_CONFLICT
+    assert category["name"] in duplicate.json()["detail"]
+
+    archived = requests.patch(f"{BASE_URL}/categories/{category['id']}", json={"archived": True},
+                              headers=users.auth_header(), timeout=TIMEOUT)
+    assert archived.status_code == status.HTTP_200_OK
+
+    revived = post(category["name"].lower())
+    assert revived.status_code == status.HTTP_200_OK, revived.text
+    assert revived.json() == {**category, "archived": False}
+
+
+@allure.epic("Component tests")
+@allure.feature("API")
+@allure.story("Categories")
+def test_category_name_up_to_100_characters(cleanup):
+    name = (unique("cat") + "я" * 100)[:100]
+    created = requests.post(f"{BASE_URL}/categories", json={"name": name},
+                            headers=users.auth_header(), timeout=TIMEOUT)
+    assert created.status_code == status.HTTP_201_CREATED, created.text
+    cleanup["categories"].append(created.json()["id"])
+    assert created.json()["name"] == name
+
+    too_long = requests.post(f"{BASE_URL}/categories", json={"name": name + "я"},
+                             headers=users.auth_header(), timeout=TIMEOUT)
+    assert too_long.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+
+@allure.epic("Component tests")
+@allure.feature("API")
 @allure.story("Tasks")
 def test_task_lifecycle(cleanup):
     cat = create_category(cleanup)

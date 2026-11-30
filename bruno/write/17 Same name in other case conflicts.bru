@@ -1,0 +1,25 @@
+meta {
+  name: Same name in other case conflicts
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/api/categories
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "{{runTag}} Archived"
+  }
+}
+
+assert {
+  res.status: eq 409
+}
+
+docs {
+  An active category already has this name ignoring case.
+}
