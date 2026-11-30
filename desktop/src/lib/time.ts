@@ -23,9 +23,3 @@ export function fromStamp(stamp: Stamp): Date {
   const [h, mi, s] = t.split(':').map(Number);
   return new Date(y, mo - 1, day, h, mi, s);
 }
-
-/** Elapsed time as HH:MM:SS; hours may exceed 24. */
-export function formatElapsed(ms: number): string {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  return `${pad(Math.floor(total / 3600))}:${pad(Math.floor(total / 60) % 60)}:${pad(total % 60)}`;
-}

@@ -34,9 +34,13 @@ export interface Settings {
   token: string;
   /** 0 means sync only manually and after actions. */
   syncIntervalMinutes: number;
+  /** The window stays above other windows. */
+  alwaysOnTop: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { serverUrl: '', token: '', syncIntervalMinutes: 60 };
+export const DEFAULT_SETTINGS: Settings = {
+  serverUrl: '', token: '', syncIntervalMinutes: 60, alwaysOnTop: true,
+};
 
 export const EMPTY_STATE: LocalState = {
   version: 1, tasks: [], lastFinish: null, categories: [], lastSyncAt: null,
