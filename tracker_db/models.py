@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, Uuid, false, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Uuid, false, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -22,17 +22,25 @@ class User(Base):
         DateTime, nullable=False, server_default=func.now())
 
 
+CATEGORY_NAME_LENGTH = 100
+
+
 class Category(Base):
     __tablename__ = 'categories'
-    # Names are unique per user; two users may both have "Работа".
-    __table_args__ = (UniqueConstraint('user_id', 'name', name='uq_categories_user_id_name'),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(
         ForeignKey('users.id', ondelete='RESTRICT'), nullable=False, index=True)
-    name: Mapped[str] = mapped_column(String(50), nullable=False)
+    # Stored as the user typed it; compared ignoring case.
+    name: Mapped[str] = mapped_column(String(CATEGORY_NAME_LENGTH), nullable=False)
     archived: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false())
+
+    # Names are unique per user ignoring case ("Работа" and "работа" are one category);
+    # two users may both have "Работа".
+    __table_args__ = (
+        Index('uq_categories_user_id_lower_name', 'user_id', func.lower(name), unique=True),
+    )
 
 
 class Task(Base):

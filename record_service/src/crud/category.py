@@ -52,6 +52,12 @@ def require_existing_category(db: Session, category_id: int | None, *, user_id: 
         raise InvalidCategoryError(f'Category with id {category_id} does not exist.')
 
 
+def find_by_name(db: Session, name: str, *, user_id: int) -> models.Category | None:
+    ''' The user's category with this name, ignoring case. '''
+
+    return _own(db, user_id).filter(func.lower(models.Category.name) == func.lower(name)).first()
+
+
 def _commit_name(db: Session, category: models.Category) -> models.Category:
     try:
         db.commit()
@@ -62,12 +68,30 @@ def _commit_name(db: Session, category: models.Category) -> models.Category:
     return category
 
 
-def create_category(db: Session, item: schemas.CategoryCreate, *, user_id: int) -> models.Category:
-    ''' Create a category with a name unique for this user. '''
+def create_or_revive_category(
+        db: Session, item: schemas.CategoryCreate, *, user_id: int,
+) -> tuple[models.Category, bool]:
+    ''' Create a category; names are unique for this user ignoring case.
 
+    A name that matches an archived category brings that category back instead, with
+    its tasks and the name as it was. Returns the category and whether it is new.
+    '''
+
+    existing = find_by_name(db, item.name, user_id=user_id)
+    if existing is not None:
+        if not existing.archived:
+            raise ConflictError(f'Category "{existing.name}" already exists.')
+        existing.archived = False
+        return _commit_name(db, existing), False
     category = models.Category(name=item.name, user_id=user_id)
     db.add(category)
-    return _commit_name(db, category)
+    return _commit_name(db, category), True
+
+
+def create_category(db: Session, item: schemas.CategoryCreate, *, user_id: int) -> models.Category:
+    ''' The new or revived category; see create_or_revive_category. '''
+
+    return create_or_revive_category(db, item, user_id=user_id)[0]
 
 
 def update_category(

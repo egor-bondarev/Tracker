@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Optional
 from pydantic import BaseModel, field_validator
-from tracker_db.models import format_duration
+from tracker_db.models import CATEGORY_NAME_LENGTH, format_duration
 from src.resources.errors import (
     CategoryNameIsTooLong, DescriptionIsTooLong, EmptyCategoryNameError,
     EmptyDescriptionError, EmptyTimestampError, TimestampFieldError)
@@ -81,7 +81,7 @@ def category_name_is_valid(value: str) -> str:
     value = value.strip()
     if not value:
         raise ValueError(EmptyCategoryNameError.DETAIL.value)
-    if len(value) > 50:
+    if len(value) > CATEGORY_NAME_LENGTH:
         raise ValueError(CategoryNameIsTooLong.DETAIL.value)
     return value
 

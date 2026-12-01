@@ -1,15 +1,16 @@
 meta {
-  name: Delete categorized task
+  name: Task kept without category
   type: http
-  seq: 20
+  seq: 21
 }
 
-delete {
+get {
   url: {{baseUrl}}/api/tasks/{{categorizedTaskId}}
   body: none
   auth: none
 }
 
 assert {
-  res.status: eq 204
+  res.status: eq 200
+  res.body.category_id: isNull
 }

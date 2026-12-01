@@ -1,0 +1,29 @@
+meta {
+  name: Same name brings archived category back
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/categories
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "{{runTag}} ARCHIVED"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.id: eq {{categoryId}}
+  res.body.name: eq {{runTag}} archived
+  res.body.archived: eq false
+}
+
+docs {
+  Names are compared ignoring case. Creating the name of an archived category makes
+  that category active again (200, not 201) and keeps its name and tasks.
+}

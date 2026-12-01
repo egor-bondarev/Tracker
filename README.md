@@ -131,8 +131,10 @@ a finish time before the start time is rejected with 422.
 The web server also proxies this API under `/api/` (for example
 `http://<host>:8080/api/tasks/active`), so desktop clients need only the web address.
 
-- **Categories** (names unique per user; archived ones are hidden by default and
-  cannot be assigned to new tasks):
+- **Categories** (names up to 100 characters, unique per user ignoring case and shown
+  as typed; archived ones are hidden by default and cannot be assigned to new tasks).
+  Creating a name that an archived category has makes that category active again
+  (200 instead of 201); a name an active category has gives 409:
     ```
     GET    /categories?include_archived=false
     POST   /categories           # {"name": "..."}
