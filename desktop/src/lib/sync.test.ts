@@ -73,6 +73,28 @@ describe('syncPending', () => {
     expect((await syncPending(again.api, s.get, s.set, true)).offline).toBe(true);
   });
 
+  it('sends a task again without its category when the category was deleted', async () => {
+    const s = store(recordWithoutStart(EMPTY_STATE, { description: 'task', categoryId: 5 }, '2026-11-27 09:00:00', 'a'));
+    const { api, calls } = server((_url, body) => ((body as { category_id: number | null }).category_id === 5
+      ? new Response(JSON.stringify({ detail: 'Category with id 5 does not exist.' }), { status: 422 })
+      : ok()));
+
+    const result = await syncPending(api, s.get, s.set);
+
+    expect(result).toEqual({ sent: 1, rejected: 0, offline: false, unauthorized: false });
+    expect(calls.map((c) => (c.body as { category_id: number | null }).category_id)).toEqual([5, null]);
+    expect(s.get().tasks[0]).toMatchObject({ categoryId: null, synced: true });
+  });
+
+  it('keeps other rejections of a task with a category as rejected', async () => {
+    const s = store(recordWithoutStart(EMPTY_STATE, { description: 'task', categoryId: 5 }, '2026-11-27 09:00:00', 'a'));
+    const { api, calls } = server(() => new Response('{"detail":"bad time"}', { status: 422 }));
+
+    expect((await syncPending(api, s.get, s.set)).rejected).toBe(1);
+    expect(calls).toHaveLength(1);
+    expect(s.get().tasks[0].categoryId).toBe(5);
+  });
+
   it('keeps a task pending when it was stopped during the request', async () => {
     const s = store(startTask(EMPTY_STATE, input, '2026-11-27 10:00:00', 'a'));
     const { api } = server(() => {

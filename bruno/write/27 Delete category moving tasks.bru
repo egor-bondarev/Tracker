@@ -1,0 +1,23 @@
+meta {
+  name: Delete category moving tasks
+  type: http
+  seq: 27
+}
+
+delete {
+  url: {{baseUrl}}/api/categories/{{moveFromId}}?move_to={{moveToId}}
+  body: none
+  auth: none
+}
+
+params:query {
+  move_to: {{moveToId}}
+}
+
+assert {
+  res.status: eq 204
+}
+
+docs {
+  Deletes the category; its tasks move to the other category in the same transaction.
+}

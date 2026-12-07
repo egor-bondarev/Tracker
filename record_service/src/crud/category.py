@@ -109,16 +109,24 @@ def update_category(
 
 
 def delete_category(
-        db: Session, category_id: int, detach_tasks: bool = False, *, user_id: int) -> None:
-    ''' Delete a category. With tasks it needs detach_tasks; the tasks then lose the category. '''
+        db: Session, category_id: int, detach_tasks: bool = False, move_to: int | None = None, *,
+        user_id: int) -> None:
+    ''' Delete a category. With tasks it needs detach_tasks (the tasks lose the category) or
+    move_to (the tasks move to that active category of the same user). '''
 
     category = get_category(db, category_id, user_id=user_id)
-    tasks = db.query(models.Task).filter(models.Task.category_id == category.id).count()
-    if tasks and not detach_tasks:
+    if move_to is not None:
+        if detach_tasks:
+            raise InvalidCategoryError('Use either move_to or detach_tasks, not both.')
+        if move_to == category.id:
+            raise InvalidCategoryError('Tasks cannot move to the category being deleted.')
+        require_active_category(db, move_to, user_id=user_id)
+    tasks = db.query(models.Task).filter(models.Task.category_id == category.id)
+    count = tasks.count()
+    if count and not detach_tasks and move_to is None:
         raise ConflictError(
-            f'Category "{category.name}" has {tasks} tasks. '
-            'Archive it, or delete with detach_tasks=true to keep the tasks without a category.')
-    db.query(models.Task).filter(models.Task.category_id == category.id)\
-        .update({models.Task.category_id: None}, synchronize_session=False)
+            f'Category "{category.name}" has {count} tasks. Archive it, or delete with '
+            'move_to=<category id> or detach_tasks=true.')
+    tasks.update({models.Task.category_id: move_to}, synchronize_session=False)
     db.delete(category)
     db.commit()

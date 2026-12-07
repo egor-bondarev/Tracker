@@ -1,0 +1,32 @@
+meta {
+  name: Task moved and counted
+  type: graphql
+  seq: 28
+}
+
+post {
+  url: {{baseUrl}}/graphql
+  body: graphql
+  auth: none
+}
+
+body:graphql {
+  {
+    categories(includeArchived: true) { id taskCount }
+    tasksInPeriod(startDate: "2000-01-01 00:00:00", endDate: "2100-01-01 00:00:00") { id categoryId }
+  }
+}
+
+tests {
+  test("the task is in the target category", () => {
+    const task = res.body.data.tasksInPeriod.find((t) => t.id === bru.getVar("movedTaskId"));
+    expect(task.categoryId).to.equal(bru.getVar("moveToId"));
+  });
+
+  test("the target counts the task and the deleted category is gone", () => {
+    const ids = res.body.data.categories.map((c) => c.id);
+    expect(ids).to.not.include(bru.getVar("moveFromId"));
+    const target = res.body.data.categories.find((c) => c.id === bru.getVar("moveToId"));
+    expect(target.taskCount).to.equal(1);
+  });
+}

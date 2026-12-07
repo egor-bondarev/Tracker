@@ -39,6 +39,8 @@ class Category(ObjectType):
     user_id = Int()
     name = String()
     archived = Boolean()
+    # Filled by the categories query only; null on a task's category.
+    task_count = Int()
 
 
 class Task(ObjectType):
@@ -111,10 +113,15 @@ class Query(ObjectType):
         db: Session = session.SessionLocal()
         try:
             user = current_user(info, db)
-            query = db.query(models.Category).filter(models.Category.user_id == user.id)
+            query = db.query(models.Category, func.count(models.Task.id))\
+                .outerjoin(models.Task, models.Task.category_id == models.Category.id)\
+                .filter(models.Category.user_id == user.id).group_by(models.Category.id)
             if not include_archived:
                 query = query.filter(models.Category.archived.is_(False))
-            return query.order_by(func.lower(models.Category.name)).all()
+            rows = query.order_by(func.lower(models.Category.name)).all()
+            for category, count in rows:
+                category.task_count = count
+            return [category for category, _ in rows]
         finally:
             db.close()
 

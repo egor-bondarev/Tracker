@@ -3,7 +3,9 @@ import type { User } from '../lib/api';
 import { Icon } from './Icon';
 import { useDismiss } from './useDismiss';
 
-export function UserMenu({ user, onSignOut }: { user: User; onSignOut: () => void }) {
+export function UserMenu({ user, onManageCategories, onSignOut }: {
+  user: User; onManageCategories: () => void; onSignOut: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -18,6 +20,9 @@ export function UserMenu({ user, onSignOut }: { user: User; onSignOut: () => voi
       </button>
       {open && (
         <div className="pop menu user-menu" role="menu">
+          <button className="item" role="menuitem" onClick={() => { setOpen(false); onManageCategories(); }}>
+            Категории
+          </button>
           <button className="item" role="menuitem" onClick={onSignOut}>
             Выйти <Icon name="logout" />
           </button>

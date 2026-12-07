@@ -1,0 +1,19 @@
+meta {
+  name: Move tasks into the deleted category is refused
+  type: http
+  seq: 26
+}
+
+delete {
+  url: {{baseUrl}}/api/categories/{{moveFromId}}?move_to={{moveFromId}}
+  body: none
+  auth: none
+}
+
+params:query {
+  move_to: {{moveFromId}}
+}
+
+assert {
+  res.status: eq 422
+}

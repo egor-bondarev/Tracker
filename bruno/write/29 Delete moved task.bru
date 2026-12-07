@@ -1,0 +1,15 @@
+meta {
+  name: Delete moved task
+  type: http
+  seq: 29
+}
+
+delete {
+  url: {{baseUrl}}/api/tasks/{{movedTaskId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 204
+}

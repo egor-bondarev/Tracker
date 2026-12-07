@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CategoryList } from './components/CategoryList';
+import { CategoryManager } from './components/CategoryManager';
 import { FilterTags } from './components/FilterTags';
 import { Icon, Logo } from './components/Icon';
 import { PeriodPicker } from './components/PeriodPicker';
@@ -110,6 +111,7 @@ function Analytics({ token, user, onSignOut }: { token: string; user: User; onSi
   const [shown, setShown] = useState(PAGE);
   // Bumped by the refresh button to fetch the same period again.
   const [reload, setReload] = useState(0);
+  const [managing, setManaging] = useState(false);
 
   const range = periodRange(period, now);
   const first = isoDate(range.start);
@@ -161,8 +163,18 @@ function Analytics({ token, user, onSignOut }: { token: string; user: User; onSi
           onClick={() => setReload((n) => n + 1)}>
           <span className={loading ? 'spin' : undefined}><Icon name="refresh" /></span>
         </button>
-        <UserMenu user={user} onSignOut={() => onSignOut()} />
+        <UserMenu user={user} onManageCategories={() => setManaging(true)} onSignOut={() => onSignOut()} />
       </header>
+
+      {managing && (
+        <CategoryManager token={token} categories={categories.data} colors={colors}
+          onClose={() => setManaging(false)}
+          onDeleted={(id) => {
+            setSelected((prev) => { const next = new Set(prev); next.delete(String(id)); return next; });
+            setReload((n) => n + 1);
+          }}
+          onAuthError={() => onSignOut('Токен больше не действует. Войдите заново.')} />
+      )}
 
       {error && <div className="panel error" role="alert">Не удалось загрузить данные: {error.message}</div>}
 

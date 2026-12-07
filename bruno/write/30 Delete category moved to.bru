@@ -1,0 +1,15 @@
+meta {
+  name: Delete category moved to
+  type: http
+  seq: 30
+}
+
+delete {
+  url: {{baseUrl}}/api/categories/{{moveToId}}
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 204
+}
