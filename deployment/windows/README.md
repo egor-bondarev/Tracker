@@ -169,6 +169,25 @@ Start-ScheduledTask -TaskName "Acer-WSL-Ports"
 From another LAN device, open the Windows LAN address on port 8088 at
 `/dashboard` and run the Tracker check.
 
+### Optional Jobwatch admin access
+
+Jobwatch is deployed from homelab-deploy-control and publishes its admin on
+TCP 8090 inside WSL. Install the current port forwarding script and add
+`-IncludeJobwatch` to the existing `Acer-WSL-Ports` action arguments, keeping
+the other arguments, with `Set-ScheduledTask -Action` as for the dashboard.
+Then allow the port from the private LAN:
+
+```powershell
+New-NetFirewallRule -Name "Jobwatch-Admin-LAN" `
+    -DisplayName "Jobwatch admin from LAN" -Direction Inbound -Action Allow `
+    -Protocol TCP -LocalPort 8090 -LocalAddress $lanAddress `
+    -RemoteAddress LocalSubnet -Profile Private
+
+Start-ScheduledTask -TaskName "Acer-WSL-Ports"
+```
+
+From another LAN device, open the Windows LAN address on port 8090.
+
 ### Dashboard metrics on demand
 
 The dashboard shows the last saved sample when opened. Its refresh buttons
