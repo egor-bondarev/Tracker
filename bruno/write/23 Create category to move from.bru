@@ -1,0 +1,25 @@
+meta {
+  name: Create category to move from
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{baseUrl}}/api/categories
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "{{runTag}} from"
+  }
+}
+
+script:post-response {
+  bru.setVar("moveFromId", res.body.id);
+}
+
+assert {
+  res.status: eq 201
+}

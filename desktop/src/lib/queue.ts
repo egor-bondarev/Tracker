@@ -68,6 +68,15 @@ export function markSent(state: LocalState, sent: LocalTask, rejected?: string):
   };
 }
 
+/** Clears the category of the task as it was sent, when the server no longer has that category. */
+export function dropCategory(state: LocalState, sent: LocalTask): LocalState {
+  return {
+    ...state,
+    tasks: state.tasks.map((task) =>
+      task.clientId === sent.clientId && sameState(task, sent) ? { ...task, categoryId: null } : task),
+  };
+}
+
 /** Drops finished tasks the server already has; the running task always stays. */
 export function compact(state: LocalState): LocalState {
   return { ...state, tasks: state.tasks.filter((task) => !task.synced || task.finish === null) };

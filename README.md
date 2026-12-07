@@ -139,7 +139,7 @@ The web server also proxies this API under `/api/` (for example
     GET    /categories?include_archived=false
     POST   /categories           # {"name": "..."}
     PATCH  /categories/{id}      # {"name": "...", "archived": true}
-    DELETE /categories/{id}      # 409 while it has tasks, unless ?detach_tasks=true
+    DELETE /categories/{id}      # 409 while it has tasks, unless ?move_to=<id> or ?detach_tasks=true
     ```
 
 #### **Analytic service:**

@@ -4,6 +4,8 @@ export interface Category {
   id: number;
   name: string;
   archived: boolean;
+  /** Tasks in the category over all time. */
+  taskCount: number;
 }
 
 export interface User {
@@ -40,7 +42,7 @@ const TASKS = `query Tasks($start: String!, $end: String!, $search: String) {
   }
 }`;
 
-const CATEGORIES = 'query Categories { categories(includeArchived: true) { id name archived } }';
+const CATEGORIES = 'query Categories { categories(includeArchived: true) { id name archived taskCount } }';
 
 /** The token's owner; AuthError when the server does not accept the token. */
 export async function fetchMe(token: string, signal?: AbortSignal): Promise<User> {
@@ -61,4 +63,24 @@ export async function fetchTasks(
 export async function fetchCategories(token: string, signal?: AbortSignal): Promise<Category[]> {
   const data = await graphql<{ categories: Category[] }>(token, CATEGORIES, {}, signal);
   return data.categories;
+}
+
+/** What happens to a deleted category's tasks: moved to another category, or left without one. */
+export type TasksFate = { moveTo: number } | 'detach';
+
+/** Deletes a category through the record API, which nginx serves on the same origin under /api. */
+export async function deleteCategory(token: string, id: number, fate?: TasksFate): Promise<void> {
+  const params = new URLSearchParams();
+  if (fate === 'detach') params.set('detach_tasks', 'true');
+  else if (fate) params.set('move_to', String(fate.moveTo));
+  const query = params.size ? `?${params}` : '';
+  const response = await fetch(`/api/categories/${id}${query}`, {
+    method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
+  });
+  if (response.status === 401) throw new AuthError('Неверный токен');
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const detail = typeof body?.detail === 'string' ? body.detail : '';
+    throw new Error(detail || `Сервер ответил ${response.status}`);
+  }
 }

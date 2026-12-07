@@ -45,10 +45,11 @@ def update_category(
 
 @router.delete('/{category_id}', status_code=status.HTTP_204_NO_CONTENT)
 def delete_category(
-        category_id: int, detach_tasks: bool = False, db: Session = Depends(session.get_db),
-        user: models.User = Depends(current_user)):
-    ''' Delete a category. One with tasks returns 409 unless detach_tasks=true, which keeps
-    the tasks without a category. '''
+        category_id: int, detach_tasks: bool = False, move_to: int | None = None,
+        db: Session = Depends(session.get_db), user: models.User = Depends(current_user)):
+    ''' Delete a category. One with tasks returns 409 unless move_to=<id> moves them to another
+    active category of the user, or detach_tasks=true keeps them without a category. An invalid
+    move_to (missing, archived, the same category, or combined with detach_tasks) returns 422. '''
     with http_errors():
-        category.delete_category(db, category_id, detach_tasks, user_id=user.id)
+        category.delete_category(db, category_id, detach_tasks, move_to, user_id=user.id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

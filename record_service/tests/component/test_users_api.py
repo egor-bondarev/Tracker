@@ -151,6 +151,48 @@ def test_delete_category_with_tasks_needs_detach(cleanup):
     assert kept.json()["category_id"] is None
 
 
+@allure.epic("Component tests")
+@allure.feature("Categories")
+def test_delete_category_moving_tasks(cleanup):
+    category = new_category(cleanup)
+    target = new_category(cleanup)
+    task = new_task(cleanup, category["id"])
+
+    deleted = call("DELETE", f"/categories/{category['id']}?move_to={target['id']}")
+    assert deleted.status_code == status.HTTP_204_NO_CONTENT, deleted.text
+    assert call("GET", f"/tasks/{task['id']}").json()["category_id"] == target["id"]
+    every = call("GET", "/categories?include_archived=true").json()
+    assert category["id"] not in [c["id"] for c in every]
+    counts = graphql("{ categories(includeArchived: true) { id taskCount } }")["data"]["categories"]
+    assert {"id": target["id"], "taskCount": 1} in counts
+
+
+@allure.epic("Component tests")
+@allure.feature("Categories")
+@pytest.mark.parametrize("target", ["same", "archived", "missing", "foreign", "with_detach"])
+def test_delete_category_with_invalid_move_to_is_refused(cleanup, other_user, target):
+    category = new_category(cleanup)
+    task = new_task(cleanup, category["id"])
+    query = {
+        "same": lambda: category["id"],
+        "archived": lambda: archived_category(cleanup)["id"],
+        "missing": lambda: 2_000_000_000,
+        "foreign": lambda: new_category(cleanup, token=other_user[1])["id"],
+        "with_detach": lambda: f"{new_category(cleanup)['id']}&detach_tasks=true",
+    }[target]()
+
+    refused = call("DELETE", f"/categories/{category['id']}?move_to={query}")
+    assert refused.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY, refused.text
+    assert call("GET", f"/tasks/{task['id']}").json()["category_id"] == category["id"]
+
+
+def archived_category(cleanup):
+    category = new_category(cleanup)
+    response = call("PATCH", f"/categories/{category['id']}", json={"archived": True})
+    assert response.status_code == status.HTTP_200_OK, response.text
+    return category
+
+
 def graphql(query, token=None, headers=None):
     """The GraphQL response body; acts for the test user unless headers are given."""
     if headers is None:

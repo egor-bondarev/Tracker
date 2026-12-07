@@ -1,5 +1,6 @@
 import { AuthError, OfflineError, RejectedError, type TrackerApi } from './api';
-import { markSent, pendingTasks } from './queue';
+import { dropCategory, markSent, pendingTasks } from './queue';
+import type { LocalTask } from './types';
 import type { LocalState } from './types';
 
 export interface SyncResult {
@@ -17,6 +18,26 @@ export interface SyncResult {
  * unflagged, so a wrong token never parks records. `getState`/`setState` let the window keep working (and stop a task)
  * while requests are in flight.
  */
+// The record API's answer for a category that was deleted on the server.
+const CATEGORY_GONE = /Category with id \d+ does not exist\./;
+
+/** Sends the task; one whose category was deleted is sent again without it. Returns what was sent. */
+async function send(api: TrackerApi, task: LocalTask, getState: () => LocalState,
+  setState: (state: LocalState) => void): Promise<LocalTask> {
+  try {
+    await api.putTask(task);
+    return task;
+  } catch (error) {
+    if (!(error instanceof RejectedError) || task.categoryId === null || !CATEGORY_GONE.test(error.message)) {
+      throw error;
+    }
+    setState(dropCategory(getState(), task));
+    const detached = { ...task, categoryId: null };
+    await api.putTask(detached);
+    return detached;
+  }
+}
+
 export async function syncPending(
   api: TrackerApi,
   getState: () => LocalState,
@@ -27,8 +48,8 @@ export async function syncPending(
   for (const task of pendingTasks(getState())) {
     if (task.rejected && !retryRejected) continue;
     try {
-      await api.putTask(task);
-      setState(markSent(getState(), task));
+      const sent = await send(api, task, getState, setState);
+      setState(markSent(getState(), sent));
       result.sent += 1;
     } catch (error) {
       if (error instanceof AuthError) {

@@ -8,7 +8,7 @@ pinned Bruno CLI.
 | Folder  | What it does | Where to run it |
 |---------|--------------|-----------------|
 | `read`  | Readiness, running task, categories, GraphQL tasks of today and categories | Any server |
-| `write` | Create a category → start → finish → read → edit a task → record without start → sync by client id twice (no duplicate) → delete the tasks → rename and archive the category → put a task in it → deleting it is refused (409) → delete it with `detach_tasks=true` → the task stays without a category → delete the task | Local stack only |
+| `write` | Create a category → start → finish → read → edit a task → record without start → sync by client id twice (no duplicate) → delete the tasks → rename and archive the category → put a task in it → deleting it is refused (409) → delete it with `detach_tasks=true` → the task stays without a category → delete the task → delete another category moving its task (`move_to`; moving into itself is refused, 422) → the task is in the target and `taskCount` counts it → delete the task and the target | Local stack only |
 
 `write` leaves nothing behind.
 
