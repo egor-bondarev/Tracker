@@ -5,7 +5,9 @@ param(
 
     [string]$Distribution = "Ubuntu-24.04",
 
-    [switch]$IncludeDashboard
+    [switch]$IncludeDashboard,
+
+    [switch]$IncludeJobwatch
 )
 
 $ErrorActionPreference = "Stop"
@@ -27,6 +29,7 @@ $wsl = "$env:SystemRoot\System32\wsl.exe"
 $netsh = "$env:SystemRoot\System32\netsh.exe"
 $ports = 8000, 8001, 8080
 if ($IncludeDashboard) { $ports += 8088 }
+if ($IncludeJobwatch) { $ports += 8090 }
 
 $wslIp = $null
 for ($attempt = 1; $attempt -le 30; $attempt++) {
