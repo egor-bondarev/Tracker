@@ -67,7 +67,7 @@ This is a task tracking application built with a FastAPI backend, PostgreSQL dat
 
 1. In the desktop window type your task description, pick a category and press ▶.
 2. After finishing your task press ■.
-3. If you forgot to start your task, type the description and press the second ■: the task starts where your previous task finished.
+3. If you forgot to start your task, type the description, pick a category and press the second ■: the task starts where your previous task finished.
 4. To see your time go to the web UI (http://localhost:8080): pick a period, click
    categories to filter by them and click the *Описание* column header to search
    task descriptions.

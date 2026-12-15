@@ -8,6 +8,11 @@ PyQt window (`desktop_gui/`, see git history).
 - **Start / stop** write the task to a local `tasks.json` first, then send it in the
   background to `PUT <server>/api/tasks/by-client-id/<uuid>`. Each task gets its UUID
   on the client, so resending never creates duplicates.
+- **Category is required**: without one the start and stop buttons are disabled and
+  their tooltip says *Выбери категорию*; stopping a task clears the field. A running
+  task without a category (started elsewhere, or its category was deleted) gets one
+  picked before it can be stopped. The last loaded category list is kept in
+  `tasks.json`, so tasks can be started without a connection.
 - **Offline**: if the server does not answer within 4 seconds the task stays in
   `tasks.json`, and a red dot in the top bar shows how many records are not sent.
   Sync is retried on start, after each action, on the interval from the settings

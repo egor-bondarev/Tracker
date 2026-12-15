@@ -27,6 +27,7 @@ const CATEGORY_NAME_LENGTH = 100;
 const MIN_WIDTH: Record<View, number> = { main: 170, menu: 220, settings: 280 };
 const pluralTasks = (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'запись' : 'записи'}`;
 const CHECK_TOKEN = 'Проверь токен в настройках';
+const PICK_CATEGORY = 'Выбери категорию';
 
 export default function App() {
   const [loaded, setLoaded] = useState(false);
@@ -192,7 +193,11 @@ export default function App() {
   const unsent = pending > 0 ? `${pluralTasks(pending)} не отправлено` : '';
   const problem = needsToken ? [unsent, CHECK_TOKEN].filter(Boolean).join('. ') : unsent;
   const input = { description: description.trim(), categoryId };
-  const canStart = !running && input.description.length > 0;
+  const categories = state.categories.filter((c) => !c.archived || c.id === categoryId);
+  // A category deleted on the server is not in the list, so it counts as not picked.
+  const isListed = (id: number | null) => categories.some((c) => c.id === id);
+  const hasCategory = isListed(categoryId);
+  const canStart = !running && hasCategory && input.description.length > 0;
 
   function onStart() {
     if (!canStart) return;
@@ -201,8 +206,10 @@ export default function App() {
   }
 
   function onStop() {
-    setState(stopTask(stateRef.current, toStamp(new Date())));
+    if (!hasCategory) return;
+    setState(stopTask(stateRef.current, toStamp(new Date()), categoryId));
     setDescription('');
+    setCategoryId(null);
     void runSync();
   }
 
@@ -211,6 +218,7 @@ export default function App() {
     setState(recordWithoutStart(
       stateRef.current, input, toStamp(new Date()), crypto.randomUUID()));
     setDescription('');
+    setCategoryId(null);
     void runSync();
   }
 
@@ -282,8 +290,6 @@ export default function App() {
 
   if (!loaded) return null;
 
-  const categories = state.categories.filter((c) => !c.archived || c.id === categoryId);
-
   if (view === 'settings') {
     return (
       <div className="app" ref={appRef}>
@@ -319,25 +325,28 @@ export default function App() {
         {newCategory === null
           ? (
             <div className="row">
-              <select value={categoryId ?? ''} disabled={!!running}
+              <select aria-label="Категория" value={hasCategory ? categoryId! : ''}
+                disabled={!!running && isListed(running.categoryId)}
                 onChange={(e) => {
                   if (e.target.value === NEW_CATEGORY) setNewCategory('');
-                  else setCategoryId(e.target.value ? Number(e.target.value) : null);
+                  else setCategoryId(Number(e.target.value));
                 }}>
-                <option value="">Без категории</option>
+                {!hasCategory && <option value="" disabled hidden />}
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 <option value={NEW_CATEGORY}>Новая категория…</option>
               </select>
               {running
-                ? <button className="icon-button" title="Стоп" aria-label="Стоп" onClick={onStop}>
+                ? <button className="icon-button" title={hasCategory ? 'Стоп' : PICK_CATEGORY}
+                    aria-label="Стоп" disabled={!hasCategory} onClick={onStop}>
                     <StopIcon />
                   </button>
                 : (
                   <>
-                    <button className="icon-button" title="Старт" aria-label="Старт"
+                    <button className="icon-button" title={hasCategory ? 'Старт' : PICK_CATEGORY}
+                      aria-label="Старт"
                       disabled={!canStart} onClick={onStart}><PlayIcon /></button>
                     <button className="icon-button" aria-label="Стоп без старта"
-                      title="Записать, начав с конца прошлой задачи"
+                      title={hasCategory ? 'Записать, начав с конца прошлой задачи' : PICK_CATEGORY}
                       disabled={!canStart} onClick={onRecordWithoutStart}><StopIcon /></button>
                   </>
                 )}

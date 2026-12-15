@@ -21,6 +21,13 @@ describe('queue', () => {
     expect(() => startTask(state, input, '2026-11-27 10:01:00', 'b')).toThrow();
   });
 
+  it('stops with the category picked while running, or keeps its own', () => {
+    const bare = startTask(EMPTY_STATE, { ...input, categoryId: null }, '2026-11-27 10:00:00', 'a');
+    expect(stopTask(bare, '2026-11-27 10:30:00', 7).tasks[0].categoryId).toBe(7);
+    const own = startTask(EMPTY_STATE, input, '2026-11-27 10:00:00', 'a');
+    expect(stopTask(own, '2026-11-27 10:30:00').tasks[0].categoryId).toBe(3);
+  });
+
   it('never stops before the start', () => {
     const state = stopTask(startTask(EMPTY_STATE, input, '2026-11-27 10:00:00', 'a'),
       '2026-11-27 09:59:00');
