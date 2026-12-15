@@ -47,7 +47,7 @@ input { font: inherit; }
 
 .page { max-width: 1040px; margin: 0 auto; padding: 20px 16px 48px; }
 
-.top { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 16px; }
 .brand { display: flex; align-items: center; gap: 8px; margin-right: auto; font-size: 16px; font-weight: 600; }
 .brand svg { display: block; flex: none; }
 
@@ -61,6 +61,21 @@ input { font: inherit; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; justify-content: center; }
 .icon-btn { padding: 6px 7px; }
 .icon { flex: none; }
+
+.lang { display: inline-flex; flex: none; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); }
+/* The wide minimum keeps both halves in place when the bold one changes. */
+.lang button {
+  position: relative; min-width: 36px; padding: 6px 8px; border: 0; border-radius: 7px 0 0 7px;
+  background: none; color: var(--text-2); cursor: pointer; font-size: 13px;
+}
+.lang button + button { border-left: 1px solid var(--border-strong); border-radius: 0 7px 7px 0; }
+.lang button:hover { background: var(--hover); color: var(--text); }
+.lang button[aria-pressed='true'] { background: var(--hover); color: var(--accent); font-weight: 600; }
+@media (max-width: 640px) {
+  .lang button { min-width: 44px; }
+  /* A 44px touch area without making the header taller. */
+  .lang button::after { content: ''; position: absolute; inset: -7px 0; }
+}
 
 .period { position: relative; display: flex; gap: 8px; }
 /* One width for every label, so the arrows do not jump when the period changes.
@@ -206,7 +221,6 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
 .more { padding: 10px; text-align: center; }
 
 @media (max-width: 640px) {
-  .top { flex-wrap: wrap; }
   .cards { grid-template-columns: 1fr; }
   .card + .card { border-left: 0; border-top: 1px solid var(--border); }
   .val { font-size: 20px; }
@@ -230,6 +244,7 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
 .signin-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
 .signin { width: 100%; max-width: 360px; padding: 20px; display: flex; flex-direction: column; gap: 12px; margin: 0; }
 .signin .brand { margin: 0; }
+.signin-head { display: flex; align-items: center; justify-content: space-between; }
 .signin .hint { margin: 0; }
 .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-2); }
 .token-input { display: flex; gap: 6px; }

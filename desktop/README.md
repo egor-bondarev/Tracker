@@ -18,7 +18,9 @@ PyQt window (`desktop_gui/`, see git history).
   Sync is retried on start, after each action, on the interval from the settings
   (hourly by default) and from the menu (*Синхронизировать*, which also retries
   records the server rejected).
-- **Settings** (server address, token, sync interval) live in `settings.json`. Both files are
+- **Language**: Russian by default, English in *Настройки → Язык*. The texts are in
+  `src/lib/i18n.ts`; labels in this file are quoted from the Russian interface.
+- **Settings** (server address, token, sync interval, language) live in `settings.json`. Both files are
   in the app data directory: `%APPDATA%\io.github.egorbondarev.tracker\` on Windows,
   `~/Library/Application Support/io.github.egorbondarev.tracker/` on macOS.
 - **One address**: the server address is the web UI, e.g. `http://<server>:8080`.

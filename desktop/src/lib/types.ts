@@ -1,5 +1,7 @@
 import type { Stamp } from './time';
 
+export type Lang = 'en' | 'ru';
+
 export interface Category {
   id: number;
   name: string;
@@ -36,10 +38,11 @@ export interface Settings {
   syncIntervalMinutes: number;
   /** The window stays above other windows. */
   alwaysOnTop: boolean;
+  language: Lang;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
-  serverUrl: '', token: '', syncIntervalMinutes: 60, alwaysOnTop: true,
+  serverUrl: '', token: '', syncIntervalMinutes: 60, alwaysOnTop: true, language: 'ru',
 };
 
 export const EMPTY_STATE: LocalState = {

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import type { User } from '../lib/api';
+import { t } from '../lib/i18n';
 import { Icon } from './Icon';
 import { useDismiss } from './useDismiss';
 
@@ -21,10 +22,10 @@ export function UserMenu({ user, onManageCategories, onSignOut }: {
       {open && (
         <div className="pop menu user-menu" role="menu">
           <button className="item" role="menuitem" onClick={() => { setOpen(false); onManageCategories(); }}>
-            Категории
+            {t.categories}
           </button>
           <button className="item" role="menuitem" onClick={onSignOut}>
-            Выйти <Icon name="logout" />
+            {t.signOut} <Icon name="logout" />
           </button>
         </div>
       )}

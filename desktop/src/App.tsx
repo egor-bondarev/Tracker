@@ -4,6 +4,7 @@ import { ask, message, open } from '@tauri-apps/plugin-dialog';
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { AuthError, OfflineError, TrackerApi } from './lib/api';
+import { stringsFor } from './lib/i18n';
 import { legacyToTasks, parseLegacyDay } from './lib/legacy';
 import {
   activeTask, addTasks, compact, pendingTasks, recordWithoutStart, startTask, stopTask,
@@ -12,7 +13,7 @@ import { loadSettings, loadState, readLegacyDir, saveSettings, saveState } from 
 import { syncPending } from './lib/sync';
 import { stampFromServer, toStamp } from './lib/time';
 import {
-  DEFAULT_SETTINGS, EMPTY_STATE, type Category, type LocalState, type Settings,
+  DEFAULT_SETTINGS, EMPTY_STATE, type Category, type Lang, type LocalState, type Settings,
 } from './lib/types';
 import {
   BackIcon, ChartIcon, CloudCheckIcon, ExternalIcon, ImportIcon, MenuIcon, PlayIcon, RefreshIcon,
@@ -25,13 +26,11 @@ const NEW_CATEGORY = 'new';
 const CATEGORY_NAME_LENGTH = 100;
 /** Narrowest window per view, in logical pixels; settings and the menu need more room. */
 const MIN_WIDTH: Record<View, number> = { main: 170, menu: 220, settings: 280 };
-const pluralTasks = (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'запись' : 'записи'}`;
-const CHECK_TOKEN = 'Проверь токен в настройках';
-const PICK_CATEGORY = 'Выбери категорию';
 
 export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const t = stringsFor(settings.language);
   const [state, setStateValue] = useState<LocalState>(EMPTY_STATE);
   const stateRef = useRef<LocalState>(EMPTY_STATE);
   const saveChain = useRef<Promise<unknown>>(Promise.resolve());
@@ -39,7 +38,7 @@ export default function App() {
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [newCategory, setNewCategory] = useState<string | null>(null);
-  const [categoryError, setCategoryError] = useState('');
+  const [categoryError, setCategoryError] = useState<'checkToken' | 'offline' | 'createFailed' | null>(null);
   // The server refused the token (or there is none): sending waits until it is fixed.
   const [authFailed, setAuthFailedValue] = useState(false);
   const authFailedRef = useRef(false);
@@ -83,6 +82,10 @@ export default function App() {
     observer.observe(node);
     return () => observer.disconnect();
   }, [loaded, view]);
+
+  useEffect(() => {
+    document.documentElement.lang = settings.language;
+  }, [settings.language]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -190,8 +193,8 @@ export default function App() {
 
   const pending = pendingTasks(state).length;
   const needsToken = authFailed || !settings.token;
-  const unsent = pending > 0 ? `${pluralTasks(pending)} не отправлено` : '';
-  const problem = needsToken ? [unsent, CHECK_TOKEN].filter(Boolean).join('. ') : unsent;
+  const unsent = pending > 0 ? t.unsent(pending) : '';
+  const problem = needsToken ? [unsent, t.checkToken].filter(Boolean).join('. ') : unsent;
   const input = { description: description.trim(), categoryId };
   const categories = state.categories.filter((c) => !c.archived || c.id === categoryId);
   // A category deleted on the server is not in the list, so it counts as not picked.
@@ -230,11 +233,11 @@ export default function App() {
       setState({ ...stateRef.current, categories: [...stateRef.current.categories, created] });
       setCategoryId(created.id);
       setNewCategory(null);
-      setCategoryError('');
+      setCategoryError(null);
     } catch (error) {
       if (error instanceof AuthError) setAuthFailed(true);
-      setCategoryError(error instanceof AuthError ? CHECK_TOKEN
-        : error instanceof OfflineError ? 'Нет связи с сервером' : 'Не удалось создать категорию');
+      setCategoryError(error instanceof AuthError ? 'checkToken'
+        : error instanceof OfflineError ? 'offline' : 'createFailed');
     }
   }
 
@@ -243,25 +246,24 @@ export default function App() {
     try {
       await openUrl(api.analyticsUrl);
     } catch (e) {
-      await message(`Не удалось открыть ${api.analyticsUrl}: ${String(e)}`, { title: 'Аналитика', kind: 'error' });
+      await message(t.openFailed(api.analyticsUrl, String(e)), { title: t.analytics, kind: 'error' });
     }
   }
 
   async function onImportLegacy() {
     setView('main');
-    const folder = await open({ directory: true, title: 'Папка со старыми JSON' });
+    const folder = await open({ directory: true, title: t.importFolder });
     if (typeof folder !== 'string') return;
     const files = await readLegacyDir(folder);
     const records = files.flatMap(([name, text]) => parseLegacyDay(name, text));
     if (records.length === 0) {
-      await message('В этой папке нет записей старой версии.', { title: 'Импорт' });
+      await message(t.importEmpty, { title: t.import });
       return;
     }
     const days = records.map((record) => record.date).sort();
     const confirmed = await ask(
-      `Найдено ${pluralTasks(records.length)} за ${days[0]} — ${days[days.length - 1]}. ` +
-      'Отправить на сервер? Повторный импорт не создаст дублей.',
-      { title: 'Импорт', okLabel: 'Отправить', cancelLabel: 'Отмена' });
+      t.importConfirm(records.length, days[0], days[days.length - 1]),
+      { title: t.import, okLabel: t.send, cancelLabel: t.cancel });
     if (!confirmed) return;
     try {
       const categories = await api.categories();
@@ -276,15 +278,14 @@ export default function App() {
       await runSync(true);
       const left = pendingTasks(stateRef.current).length;
       await message(left
-        ? `Часть записей не отправлена (${left}). Они остались в очереди.` +
-          (authFailedRef.current ? ` ${CHECK_TOKEN}.` : '')
-        : 'Старые записи отправлены.', { title: 'Импорт' });
+        ? t.importPartial(left) + (authFailedRef.current ? ` ${t.checkToken}.` : '')
+        : t.importDone, { title: t.import });
     } catch (error) {
       if (error instanceof AuthError) setAuthFailed(true);
-      await message(error instanceof AuthError ? `Импорт не удался. ${CHECK_TOKEN}.`
-        : error instanceof OfflineError ? 'Для импорта нужна связь с сервером.'
-          : `Импорт не удался: ${String(error)}`,
-      { title: 'Импорт', kind: 'error' });
+      await message(error instanceof AuthError ? `${t.importFailed}. ${t.checkToken}.`
+        : error instanceof OfflineError ? t.importOffline
+          : `${t.importFailed}: ${String(error)}`,
+      { title: t.import, kind: 'error' });
     }
   }
 
@@ -310,11 +311,11 @@ export default function App() {
     <div className="app" ref={appRef}>
       <div className="body">
         <div className="row">
-          <input value={description} placeholder="Что делаешь?" maxLength={50}
+          <input value={description} placeholder={t.descriptionPlaceholder} maxLength={50}
             disabled={!!running} autoFocus
             onChange={(e) => setDescription(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') onStart(); }} />
-          <button className="icon-button ghost menu-button" aria-label={problem ? `Меню. ${problem}` : 'Меню'}
+          <button className="icon-button ghost menu-button" aria-label={problem ? `${t.menu}. ${problem}` : t.menu}
             title={problem || undefined} aria-expanded={view === 'menu'}
             onClick={() => setView(view === 'menu' ? 'main' : 'menu')}>
             <MenuIcon />
@@ -325,7 +326,7 @@ export default function App() {
         {newCategory === null
           ? (
             <div className="row">
-              <select aria-label="Категория" value={hasCategory ? categoryId! : ''}
+              <select aria-label={t.category} value={hasCategory ? categoryId! : ''}
                 disabled={!!running && isListed(running.categoryId)}
                 onChange={(e) => {
                   if (e.target.value === NEW_CATEGORY) setNewCategory('');
@@ -333,20 +334,20 @@ export default function App() {
                 }}>
                 {!hasCategory && <option value="" disabled hidden />}
                 {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                <option value={NEW_CATEGORY}>Новая категория…</option>
+                <option value={NEW_CATEGORY}>{t.newCategory}</option>
               </select>
               {running
-                ? <button className="icon-button" title={hasCategory ? 'Стоп' : PICK_CATEGORY}
-                    aria-label="Стоп" disabled={!hasCategory} onClick={onStop}>
+                ? <button className="icon-button" title={hasCategory ? t.stop : t.pickCategory}
+                    aria-label={t.stop} disabled={!hasCategory} onClick={onStop}>
                     <StopIcon />
                   </button>
                 : (
                   <>
-                    <button className="icon-button" title={hasCategory ? 'Старт' : PICK_CATEGORY}
-                      aria-label="Старт"
+                    <button className="icon-button" title={hasCategory ? t.start : t.pickCategory}
+                      aria-label={t.start}
                       disabled={!canStart} onClick={onStart}><PlayIcon /></button>
-                    <button className="icon-button" aria-label="Стоп без старта"
-                      title={hasCategory ? 'Записать, начав с конца прошлой задачи' : PICK_CATEGORY}
+                    <button className="icon-button" aria-label={t.stopWithoutStart}
+                      title={hasCategory ? t.stopWithoutStartHint : t.pickCategory}
                       disabled={!canStart} onClick={onRecordWithoutStart}><StopIcon /></button>
                   </>
                 )}
@@ -355,41 +356,41 @@ export default function App() {
           : (
             <>
               <div className="row">
-                <input value={newCategory} placeholder="Название категории" maxLength={CATEGORY_NAME_LENGTH}
-                  autoFocus onChange={(e) => { setNewCategory(e.target.value); setCategoryError(''); }}
+                <input value={newCategory} placeholder={t.newCategoryPlaceholder} maxLength={CATEGORY_NAME_LENGTH}
+                  autoFocus onChange={(e) => { setNewCategory(e.target.value); setCategoryError(null); }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') void onCreateCategory();
-                    if (e.key === 'Escape') { setNewCategory(null); setCategoryError(''); }
+                    if (e.key === 'Escape') { setNewCategory(null); setCategoryError(null); }
                   }} />
                 <button onClick={() => void onCreateCategory()}>OK</button>
               </div>
-              {categoryError && <p className="hint error">{categoryError}</p>}
+              {categoryError && <p className="hint error">{t[categoryError]}</p>}
             </>
           )}
 
         {view === 'menu' && (
           <div className="menu" role="menu">
             <button role="menuitem" onClick={() => { setView('main'); void runSync(true); }}>
-              <RefreshIcon /><span className="grow">Синхронизировать</span>
+              <RefreshIcon /><span className="grow">{t.sync}</span>
               {problem
                 ? <span className="status" title={problem}>
                     {pending > 0 && <span className="count">{pending}</span>}
                     <span className="dot" aria-label={problem} />
                   </span>
-                : <span className="ok-icon" title="Всё отправлено" aria-label="Всё отправлено">
+                : <span className="ok-icon" title={t.allSent} aria-label={t.allSent}>
                     <CloudCheckIcon />
                   </span>}
             </button>
             <button role="menuitem" onClick={() => void onImportLegacy()}>
-              <ImportIcon />Импорт из старой версии
+              <ImportIcon />{t.importLegacy}
             </button>
             <button role="menuitem" disabled={!settings.serverUrl}
               onClick={() => { setView('main'); void onOpenAnalytics(); }}>
-              <ChartIcon /><span className="grow">Открыть аналитику</span><ExternalIcon />
+              <ChartIcon /><span className="grow">{t.openAnalytics}</span><ExternalIcon />
             </button>
             <button role="menuitem" onClick={() => setView('settings')}>
-              <SettingsIcon /><span className="grow">Настройки</span>
-              {needsToken && <span className="count">Проверь токен</span>}
+              <SettingsIcon /><span className="grow">{t.settings}</span>
+              {needsToken && <span className="count">{t.checkTokenShort}</span>}
             </button>
           </div>
         )}
@@ -409,11 +410,13 @@ function SettingsView({ settings, lastSyncAt, onChange, onBack }: {
   onChange: (settings: Settings) => Promise<void>;
   onBack?: () => void;
 }) {
+  const t = stringsFor(settings.language);
   const [serverUrl, setServerUrl] = useState(settings.serverUrl);
   const [token, setToken] = useState(settings.token);
   const [showToken, setShowToken] = useState(false);
   const [interval, setIntervalMinutes] = useState(settings.syncIntervalMinutes);
   const [alwaysOnTop, setAlwaysOnTop] = useState(settings.alwaysOnTop);
+  const [language, setLanguage] = useState(settings.language);
   const [check, setCheck] = useState<'idle' | 'ok' | 'fail' | 'auth' | 'checking'>('idle');
   // Why the server check failed, shown under the message so a cause can be acted on.
   const [checkDetail, setCheckDetail] = useState('');
@@ -422,7 +425,7 @@ function SettingsView({ settings, lastSyncAt, onChange, onBack }: {
   // What the form says now; an invalid address keeps the last good one.
   const edited: Settings = {
     serverUrl: valid ? serverUrl.trim() : settings.serverUrl, token: token.trim(),
-    syncIntervalMinutes: interval, alwaysOnTop,
+    syncIntervalMinutes: interval, alwaysOnTop, language,
   };
   const changed = (Object.keys(edited) as (keyof Settings)[]).some((k) => edited[k] !== settings[k]);
   const typing = edited.serverUrl !== settings.serverUrl || edited.token !== settings.token;
@@ -461,48 +464,50 @@ function SettingsView({ settings, lastSyncAt, onChange, onBack }: {
     <>
       <div className="bar">
         {onBack
-          ? <button className="icon-button ghost" title="Назад" aria-label="Назад"
+          ? <button className="icon-button ghost" title={t.back} aria-label={t.back}
               onClick={() => { apply(); onBack(); }}>
               <BackIcon />
             </button>
           : null}
         <span className="grow" />
-        <button disabled={!valid} onClick={() => void onCheck()}>Проверить</button>
+        <button disabled={!valid} onClick={() => void onCheck()}>{t.check}</button>
       </div>
       <div className="body">
-        <p className="label">Адрес сервера</p>
-        <input value={serverUrl} placeholder="http://адрес-сервера:8080" autoFocus
+        <p className="label">{t.serverUrl}</p>
+        <input value={serverUrl} placeholder={t.serverUrlPlaceholder} autoFocus
           onChange={(e) => { setServerUrl(e.target.value); setCheck('idle'); }} />
-        {serverUrl && !valid && <p className="hint error">Адрес начинается с http:// или https://</p>}
-        <p className="label">Токен</p>
+        {serverUrl && !valid && <p className="hint error">{t.badUrl}</p>}
+        <p className="label">{t.token}</p>
         <div className="row">
           <input type={showToken ? 'text' : 'password'} value={token} autoComplete="off"
-            spellCheck={false} placeholder="Выдаёт администратор сервера"
+            spellCheck={false} placeholder={t.tokenPlaceholder}
             onChange={(e) => { setToken(e.target.value); setCheck('idle'); }} />
           <button onClick={() => setShowToken(!showToken)}>
-            {showToken ? 'Скрыть' : 'Показать'}
+            {showToken ? t.hide : t.show}
           </button>
         </div>
-        {check === 'ok' && <p className="hint ok">Сервер отвечает</p>}
-        {check === 'fail' && <p className="hint error">Сервер не отвечает</p>}
+        {check === 'ok' && <p className="hint ok">{t.serverOk}</p>}
+        {check === 'fail' && <p className="hint error">{t.serverFailed}</p>}
         {check === 'fail' && checkDetail && <p className="hint detail">{checkDetail}</p>}
         {check === 'auth' && (
-          <p className="hint error">{token.trim() ? 'Неверный токен' : 'Токен не указан'}</p>
+          <p className="hint error">{token.trim() ? t.wrongToken : t.noToken}</p>
         )}
-        {check === 'checking' && <p className="hint">Проверяю…</p>}
-        <p className="label">Повтор неотправленных записей</p>
+        {check === 'checking' && <p className="hint">{t.checking}</p>}
+        <p className="label">{t.retry}</p>
         <select value={interval} onChange={(e) => setIntervalMinutes(Number(e.target.value))}>
-          <option value={15}>Каждые 15 минут</option>
-          <option value={60}>Каждый час</option>
-          <option value={0}>Только вручную</option>
+          <option value={15}>{t.every15Minutes}</option>
+          <option value={60}>{t.everyHour}</option>
+          <option value={0}>{t.manually}</option>
         </select>
-        <p className="hint">
-          Записи отправляются сразу. Если сервер недоступен, они ждут повтора.
-          Последняя синхронизация: {lastSyncAt ?? 'ещё не было'}.
-        </p>
+        <p className="hint">{t.syncHint(lastSyncAt)}</p>
+        <label className="label" htmlFor="language">{t.language}</label>
+        <select id="language" value={language} onChange={(e) => setLanguage(e.target.value as Lang)}>
+          <option value="en">English</option>
+          <option value="ru">Русский</option>
+        </select>
         <label className="check">
           <input type="checkbox" checked={alwaysOnTop} onChange={(e) => setAlwaysOnTop(e.target.checked)} />
-          Поверх всех окон
+          {t.alwaysOnTop}
         </label>
       </div>
     </>

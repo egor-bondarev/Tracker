@@ -2,10 +2,11 @@ import { useCallback, useRef, useState } from 'react';
 import { type SortDir, type SortKey, type Task, durationSeconds } from '../lib/aggregate';
 import { type CategoryColor, colorOf } from '../lib/colors';
 import {
-  COLUMNS, type ColumnId, type ColumnLayout, loadLayout, moveColumn, resizeColumn,
+  type ColumnId, type ColumnLayout, loadLayout, moveColumn, resizeColumn,
   saveLayout, shiftColumn, toggleColumn, visibleColumns, widthOf,
 } from '../lib/columns';
 import { formatDuration, formatTime, splitMatch } from '../lib/format';
+import { t } from '../lib/i18n';
 import { formatDay } from '../lib/period';
 import { Icon } from './Icon';
 import { useDismiss } from './useDismiss';
@@ -28,8 +29,6 @@ interface Props {
 
 type Sort = { key: SortKey; dir: SortDir };
 
-/** Header text; the columns menu uses the full label. */
-const HEADERS: Partial<Record<ColumnId, string>> = { duration: 'Длит.' };
 /** Columns whose values line up on the right. */
 const NUMERIC = new Set<ColumnId>(['time', 'duration']);
 const SORT_KEYS: Partial<Record<ColumnId, SortKey>> = { date: 'date', category: 'category', duration: 'duration' };
@@ -70,7 +69,8 @@ export function TaskTable(props: Props) {
     id === 'description' ? t.description : id === 'category' ? t.categoryName : undefined;
 
   const header = (id: ColumnId) => {
-    const label = HEADERS[id] ?? COLUMNS.find((c) => c.id === id)!.label;
+    // The columns menu uses the full name.
+    const label = id === 'duration' ? t.durationHeader : t.columnNames[id];
     if (id === 'description') return <SearchHeader label={label} search={props.search} onSearch={props.onSearch} />;
     const key = SORT_KEYS[id];
     if (!key) return label;
@@ -95,14 +95,14 @@ export function TaskTable(props: Props) {
   const footer = (id: ColumnId) => {
     if (id === 'duration') return formatDuration(total);
     if (id !== labelColumn) return null;
-    return columns.includes('duration') ? 'Итого' : `Итого: ${formatDuration(total)}`;
+    return columns.includes('duration') ? t.total : `${t.total}: ${formatDuration(total)}`;
   };
 
   return (
     <section className="panel">
       <div className="ph">
-        <h2>Задачи</h2>
-        <span className="hint">{props.searching ? 'Ищу…' : `${Math.min(shown, tasks.length)} из ${tasks.length}`}</span>
+        <h2>{t.tasks}</h2>
+        <span className="hint">{props.searching ? t.searching : t.shownOf(Math.min(shown, tasks.length), tasks.length)}</span>
         <ColumnsMenu layout={layout} onChange={setLayout} />
       </div>
       <div className="table-scroll">
@@ -143,7 +143,7 @@ export function TaskTable(props: Props) {
                   }}
                   onDragEnd={endDrag}>
                   {header(id)}
-                  <ResizeGrip width={widthOf(layout, id)} label={COLUMNS.find((c) => c.id === id)!.label}
+                  <ResizeGrip width={widthOf(layout, id)} label={t.columnNames[id]}
                     onResize={(width) => setLayoutState((l) => resizeColumn(l, id, width))}
                     onDone={() => setLayoutState((l) => { saveLayout(l); return l; })}
                     onReset={() => {
@@ -164,7 +164,7 @@ export function TaskTable(props: Props) {
                 <td className="filler" />
               </tr>
             ))}
-            {tasks.length === 0 && <tr><td colSpan={columns.length + 1} className="empty">Нет задач</td></tr>}
+            {tasks.length === 0 && <tr><td colSpan={columns.length + 1} className="empty">{t.noTasks}</td></tr>}
           </tbody>
           {tasks.length > 0 && (
             <tfoot>
@@ -177,7 +177,7 @@ export function TaskTable(props: Props) {
         </table>
       </div>
       {tasks.length > shown && (
-        <div className="more"><button className="btn" onClick={props.onMore}>Показать ещё</button></div>
+        <div className="more"><button className="btn" onClick={props.onMore}>{t.showMore}</button></div>
       )}
     </section>
   );
@@ -189,8 +189,8 @@ function ResizeGrip({ width, label, onResize, onDone, onReset }: {
   onResize: (width: number) => void; onDone: () => void; onReset: () => void;
 }) {
   return (
-    <span className="col-grip" role="separator" aria-orientation="vertical" aria-label={`Ширина: ${label}`}
-      title="Потяните, чтобы изменить ширину; двойной щелчок — по умолчанию"
+    <span className="col-grip" role="separator" aria-orientation="vertical" aria-label={t.columnWidth(label)}
+      title={t.resizeHint}
       onDoubleClick={onReset}
       onPointerDown={(e) => {
         e.preventDefault();
@@ -222,17 +222,16 @@ function ColumnsMenu({ layout, onChange }: { layout: ColumnLayout; onChange: (la
   const close = useCallback(() => setOpen(false), []);
   useDismiss(box, open, close);
   const shown = visibleColumns(layout);
-  const label = (id: ColumnId) => COLUMNS.find((c) => c.id === id)!.label;
 
   return (
     <div className="columns" ref={box}>
-      <button className="btn icon-btn" title="Колонки" aria-label="Колонки" aria-haspopup="true"
+      <button className="btn icon-btn" title={t.columns} aria-label={t.columns} aria-haspopup="true"
         aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="columns" />
       </button>
       {open && (
-        <div className="pop columns-menu" role="dialog" aria-label="Колонки">
-          <p className="columns-title">Колонки</p>
+        <div className="pop columns-menu" role="dialog" aria-label={t.columns}>
+          <p className="columns-title">{t.columns}</p>
           <ul>
             {layout.order.map((id) => {
               const visible = shown.includes(id);
@@ -242,13 +241,13 @@ function ColumnsMenu({ layout, onChange }: { layout: ColumnLayout; onChange: (la
                   <label>
                     <input type="checkbox" checked={visible} disabled={visible && shown.length === 1}
                       onChange={() => onChange(toggleColumn(layout, id))} />
-                    {label(id)}
+                    {t.columnNames[id]}
                   </label>
-                  <button className="move" title="Левее" aria-label={`${label(id)}: левее`}
+                  <button className="move" title={t.moveLeft} aria-label={t.moveColumnLeft(t.columnNames[id])}
                     disabled={!visible || index === 0} onClick={() => onChange(shiftColumn(layout, id, -1))}>
                     <Icon name="up" size={12} />
                   </button>
-                  <button className="move" title="Правее" aria-label={`${label(id)}: правее`}
+                  <button className="move" title={t.moveRight} aria-label={t.moveColumnRight(t.columnNames[id])}
                     disabled={!visible || index === shown.length - 1}
                     onClick={() => onChange(shiftColumn(layout, id, 1))}>
                     <Icon name="down" size={12} />
@@ -277,12 +276,12 @@ function SearchHeader({ label, search, onSearch }: {
       </button>
       {open && (
         <div className="pop search-pop">
-          <input autoFocus placeholder="Поиск по описанию" value={search}
+          <input autoFocus placeholder={t.searchPlaceholder} value={search}
             onChange={(e) => onSearch(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') setOpen(false); }} />
           <div className="acts">
-            <span className="hint">Ищет без учёта регистра</span>
-            <button className="btn" onClick={() => { onSearch(''); setOpen(false); }}>Сбросить</button>
+            <span className="hint">{t.searchHint}</span>
+            <button className="btn" onClick={() => { onSearch(''); setOpen(false); }}>{t.reset}</button>
           </div>
         </div>
       )}

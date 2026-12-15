@@ -26,11 +26,11 @@ export async function graphql<T>(
     body: JSON.stringify({ query, variables }),
     signal,
   });
-  if (!response.ok) throw new Error(`Сервер ответил ${response.status}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const body = await response.json();
   const errors: { message?: string; extensions?: { code?: string } }[] = body.errors ?? [];
-  if (errors.some((e) => e.extensions?.code === 'UNAUTHENTICATED')) throw new AuthError('Неверный токен');
-  if (errors.length) throw new Error(errors[0].message ?? 'Ошибка запроса');
+  if (errors.some((e) => e.extensions?.code === 'UNAUTHENTICATED')) throw new AuthError('Invalid token');
+  if (errors.length) throw new Error(errors[0].message ?? 'GraphQL error');
   return body.data as T;
 }
 
@@ -77,10 +77,10 @@ export async function deleteCategory(token: string, id: number, fate?: TasksFate
   const response = await fetch(`/api/categories/${id}${query}`, {
     method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
   });
-  if (response.status === 401) throw new AuthError('Неверный токен');
+  if (response.status === 401) throw new AuthError('Invalid token');
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     const detail = typeof body?.detail === 'string' ? body.detail : '';
-    throw new Error(detail || `Сервер ответил ${response.status}`);
+    throw new Error(detail || `HTTP ${response.status}`);
   }
 }

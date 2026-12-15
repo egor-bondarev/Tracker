@@ -1,5 +1,7 @@
 // Period presets of the date picker. Dates are local calendar days.
 
+import { t } from './i18n';
+
 export type PeriodKind =
   | 'today' | 'yesterday' | 'week' | 'lastweek' | '7d'
   | 'month' | 'lastmonth' | '30d' | 'custom';
@@ -17,17 +19,11 @@ export interface Range {
   end: Date;
 }
 
-export const PRESETS: { kind: PeriodKind; title: string; key?: string }[][] = [
-  [{ kind: 'today', title: 'Сегодня', key: 'T' }, { kind: 'yesterday', title: 'Вчера', key: 'Y' }],
-  [{ kind: 'week', title: 'Эта неделя', key: 'W' }, { kind: 'lastweek', title: 'Прошлая неделя' },
-    { kind: '7d', title: 'Последние 7 дней', key: '7' }],
-  [{ kind: 'month', title: 'Этот месяц', key: 'M' }, { kind: 'lastmonth', title: 'Прошлый месяц' },
-    { kind: '30d', title: 'Последние 30 дней', key: '3' }],
+export const PRESETS: { kind: PeriodKind; key?: string }[][] = [
+  [{ kind: 'today', key: 'T' }, { kind: 'yesterday', key: 'Y' }],
+  [{ kind: 'week', key: 'W' }, { kind: 'lastweek' }, { kind: '7d', key: '7' }],
+  [{ kind: 'month', key: 'M' }, { kind: 'lastmonth' }, { kind: '30d', key: '3' }],
 ];
-
-const MONTHS = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
-const MONTH_NAMES = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август',
-  'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
 
 export function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -93,7 +89,7 @@ export function canGoForward(period: Period, today: Date): boolean {
 }
 
 export function formatDay(d: Date): string {
-  return `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return `${d.getDate()} ${t.months[d.getMonth()]}`;
 }
 
 export function periodLabel(period: Period, today: Date): string {
@@ -101,10 +97,10 @@ export function periodLabel(period: Period, today: Date): string {
   const sameYear = start.getFullYear() === end.getFullYear() && end.getFullYear() === today.getFullYear();
   const day = (d: Date) => formatDay(d) + (sameYear ? '' : ` ${d.getFullYear()}`);
   if (start.getTime() === end.getTime()) {
-    return (start.getTime() === startOfDay(today).getTime() ? 'Сегодня, ' : '') + day(start);
+    return (start.getTime() === startOfDay(today).getTime() ? `${t.periods.today}, ` : '') + day(start);
   }
   const wholeMonth = start.getDate() === 1 && end.getMonth() === start.getMonth() &&
     end.getFullYear() === start.getFullYear() && addDays(end, 1).getDate() === 1;
-  if (wholeMonth) return `${MONTH_NAMES[start.getMonth()]} ${start.getFullYear()}`;
+  if (wholeMonth) return `${t.monthNames[start.getMonth()]} ${start.getFullYear()}`;
   return `${day(start)} – ${day(end)}`;
 }
