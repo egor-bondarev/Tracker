@@ -37,28 +37,11 @@ jobs:
         run: make record_service_all_tests
 
       # The report is published for failed tests too, but not when they never ran.
-      - name: Load test report history
-        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
-        uses: actions/checkout@v3
-        with:
-          ref: gh-pages
-          path: gh-pages
-
-      # Plain Allure CLI on the runner's Java: the former Docker action pulled its image
-      # from public.ecr.aws and failed the whole job when that answered 429.
-      - name: Build test report
+      - name: Publish test report
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
         env:
           KEEP_REPORTS: 20
-        run: .github/scripts/allure-report.sh
-
-      - name: Publish test report
-        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
-        uses: peaceiris/actions-gh-pages@v3
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_branch: gh-pages
-          publish_dir: allure-history
+        run: .github/scripts/publish-report.sh
 
       - name: Stop services
         if: always()
