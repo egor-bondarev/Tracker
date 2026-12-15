@@ -50,7 +50,9 @@ npx tauri build       # installers in src-tauri/target/release/bundle/
 ```
 
 CI (`.github/workflows/desktop.yml`) builds Windows (`.exe`, `.msi`) and macOS (`.dmg`)
-installers as workflow artifacts. Neither is signed with a paid developer identity, so
+installers as workflow artifacts for pull requests and `main`. For a branch without a
+pull request, start it by hand: *Actions → Desktop app → Run workflow*, or
+`gh workflow run desktop.yml --ref <branch>`. Neither is signed with a paid developer identity, so
 the first launch asks for confirmation:
 
 - **macOS**: the app is signed ad hoc (`bundle.macOS.signingIdentity: "-"`). macOS says
