@@ -34,12 +34,17 @@ Back up the existing script before replacing it. Restrict write access to the di
 $action = New-ScheduledTaskAction `
     -Execute "$env:SystemRoot\System32\wsl.exe" `
     -Argument "-d ""$distribution"" --exec sleep infinity"
-$trigger = New-ScheduledTaskTrigger -AtStartup
+$trigger = @(
+    New-ScheduledTaskTrigger -AtStartup
+    New-ScheduledTaskTrigger -Once -At (Get-Date).Date `
+        -RepetitionInterval (New-TimeSpan -Hours 1)
+)
 $principal = New-ScheduledTaskPrincipal `
     -UserId $windowsUser -LogonType S4U -RunLevel Highest
 $settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero) `
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+    -MultipleInstances IgnoreNew `
     -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
 Register-ScheduledTask -TaskName "Acer-WSL-KeepAlive" `
     -Action $action -Trigger $trigger -Principal $principal -Settings $settings
@@ -47,6 +52,8 @@ Start-ScheduledTask -TaskName "Acer-WSL-KeepAlive"
 ```
 
 S4U does not store a password and limits access to Windows network resources. Starting before user sign-in was verified on this Acer. The expected KeepAlive state is `Running`, with result code `267009` (`0x41301`, task is running).
+
+The hourly trigger restarts KeepAlive if `wsl.exe` exits after startup: `RestartCount` covers only failed starts. On 14 December 2026 KeepAlive had exited with `0x1` and WSL shut down when the last session closed. `IgnoreNew` makes the trigger a no-op while the task is still running.
 
 ### Port forwarding
 
