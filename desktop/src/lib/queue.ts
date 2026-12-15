@@ -21,7 +21,8 @@ export function startTask(state: LocalState, input: TaskInput, now: Stamp, clien
   return { ...state, tasks: [...state.tasks, task] };
 }
 
-export function stopTask(state: LocalState, now: Stamp): LocalState {
+/** `categoryId` is the category picked while the task was running without one. */
+export function stopTask(state: LocalState, now: Stamp, categoryId?: number | null): LocalState {
   const running = activeTask(state);
   if (!running) throw new Error('No task is running');
   const finish = now < running.start ? running.start : now;
@@ -29,7 +30,9 @@ export function stopTask(state: LocalState, now: Stamp): LocalState {
     ...state,
     lastFinish: finish,
     tasks: state.tasks.map((task) =>
-      task === running ? { ...task, finish, synced: false, rejected: undefined } : task),
+      task === running
+        ? { ...task, categoryId: categoryId ?? task.categoryId, finish, synced: false, rejected: undefined }
+        : task),
   };
 }
 
