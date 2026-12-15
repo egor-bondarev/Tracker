@@ -1,6 +1,8 @@
 name: Desktop app
+# Other branches build only by hand: a push there would repeat the pull request's build.
 on:
   push:
+    branches: [main]
     paths: ['desktop/**', '.github/workflows/desktop.yml']
   pull_request:
     paths: ['desktop/**', '.github/workflows/desktop.yml']
