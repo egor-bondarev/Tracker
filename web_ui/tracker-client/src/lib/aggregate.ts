@@ -1,4 +1,5 @@
 import { parseStamp } from './format';
+import { t } from './i18n';
 
 export interface RawTask {
   id: number;
@@ -20,7 +21,6 @@ export interface Task {
 }
 
 export const NO_CATEGORY = 'none';
-export const NO_CATEGORY_NAME = 'Без категории';
 
 export function categoryKey(id: number | null): string {
   return id == null ? NO_CATEGORY : String(id);
@@ -33,7 +33,8 @@ export function toTask(raw: RawTask): Task {
     start: parseStamp(raw.startTimestamp),
     finish: raw.finishTimestamp ? parseStamp(raw.finishTimestamp) : null,
     categoryKey: categoryKey(raw.category?.id ?? raw.categoryId),
-    categoryName: raw.category?.name ?? NO_CATEGORY_NAME,
+    // A getter, so loaded tasks follow a language switch.
+    get categoryName() { return raw.category?.name ?? t.noCategory; },
   };
 }
 

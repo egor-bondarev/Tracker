@@ -1,6 +1,7 @@
 import type { CategoryTotal } from '../lib/aggregate';
 import { type CategoryColor, colorOf } from '../lib/colors';
 import { formatDuration } from '../lib/format';
+import { t } from '../lib/i18n';
 import { Icon } from './Icon';
 
 interface Props {
@@ -15,11 +16,11 @@ export function CategoryList({ totals, colors, selected, onToggle }: Props) {
   return (
     <section className="panel categories">
       <div className="ph">
-        <h2>Категории</h2>
-        <span className="hint num-col">время</span>
-        <span className="hint pct-col">доля</span>
+        <h2>{t.categories}</h2>
+        <span className="hint num-col">{t.time}</span>
+        <span className="hint pct-col">{t.share}</span>
       </div>
-      {totals.length === 0 && <div className="empty">За этот период задач нет</div>}
+      {totals.length === 0 && <div className="empty">{t.noTasksInPeriod}</div>}
       {totals.map((c) => {
         const color = colorOf(colors, c.key);
         const on = selected.has(c.key);

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { t } from '../lib/i18n';
 import {
   PRESETS, type Period, type PeriodKind, canGoForward, isoDate, periodLabel, periodRange,
 } from '../lib/period';
@@ -44,7 +45,7 @@ export function PeriodPicker({ period, today, onChange }: Props) {
 
   return (
     <div className="period" ref={box}>
-      <button className="btn icon-btn" aria-label="Предыдущий период" onClick={() => shift(-1)}>
+      <button className="btn icon-btn" aria-label={t.previousPeriod} onClick={() => shift(-1)}>
         <Icon name="left" />
       </button>
       <button className="btn period-btn" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -52,7 +53,7 @@ export function PeriodPicker({ period, today, onChange }: Props) {
         <span className="period-label" title={periodLabel(period, today)}>{periodLabel(period, today)}</span>
         <Icon name="down" />
       </button>
-      <button className="btn icon-btn" aria-label="Следующий период" disabled={!canGoForward(period, today)}
+      <button className="btn icon-btn" aria-label={t.nextPeriod} disabled={!canGoForward(period, today)}
         onClick={() => shift(1)}>
         <Icon name="right" />
       </button>
@@ -65,7 +66,7 @@ export function PeriodPicker({ period, today, onChange }: Props) {
                 <button key={p.kind} role="menuitem"
                   className={`item${period.kind === p.kind && period.offset === 0 ? ' on' : ''}`}
                   onClick={() => choose(p.kind)}>
-                  <span>{p.title}</span><span className="kbd">{p.key}</span>
+                  <span>{t.periods[p.kind]}</span><span className="kbd">{p.key}</span>
                 </button>
               ))}
             </div>
@@ -73,7 +74,7 @@ export function PeriodPicker({ period, today, onChange }: Props) {
           <div className="sep" />
           <button role="menuitem" className={`item${period.kind === 'custom' ? ' on' : ''}`}
             onClick={() => setCustomOpen(!customOpen)}>
-            <span>Произвольный период…</span><span className="kbd">C</span>
+            <span>{t.periods.custom}</span><span className="kbd">C</span>
           </button>
           {customOpen && (
             <CustomRange period={period} today={today}
@@ -95,16 +96,16 @@ function CustomRange({ period, today, onApply }: {
   const max = isoDate(today);
 
   const apply = () => {
-    if (!from || !to || from > to) setError('Начало должно быть не позже конца');
+    if (!from || !to || from > to) setError(t.badRange);
     else onApply(from, to);
   };
 
   return (
     <form className="custom" onSubmit={(e) => { e.preventDefault(); apply(); }}>
-      <label>С<input type="date" value={from} max={max} onChange={(e) => { setFrom(e.target.value); setError(''); }} /></label>
-      <label>По<input type="date" value={to} max={max} onChange={(e) => { setTo(e.target.value); setError(''); }} /></label>
+      <label>{t.from}<input type="date" value={from} max={max} onChange={(e) => { setFrom(e.target.value); setError(''); }} /></label>
+      <label>{t.to}<input type="date" value={to} max={max} onChange={(e) => { setTo(e.target.value); setError(''); }} /></label>
       {error && <p className="err">{error}</p>}
-      <button className="btn primary" type="submit">Применить</button>
+      <button className="btn primary" type="submit">{t.apply}</button>
     </form>
   );
 }

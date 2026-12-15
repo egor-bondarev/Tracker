@@ -19,7 +19,8 @@ PostgreSQL in Docker Compose.
   <img src="docs/images/timer.png" width="285" alt="Desktop timer with a running task, its category and the stop button">
 </p>
 
-The interface is in Russian for now.
+The interface is in Russian (the default) and English: use the EN/RU switch in the web
+header or *Язык* in the desktop settings.
 
 ## Features
 

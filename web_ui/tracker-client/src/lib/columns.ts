@@ -4,17 +4,16 @@ export type ColumnId = 'date' | 'description' | 'category' | 'time' | 'duration'
 
 export interface Column {
   id: ColumnId;
-  label: string;
   /** Width in pixels until the user drags it. */
   width: number;
 }
 
 export const COLUMNS: readonly Column[] = [
-  { id: 'date', label: 'Дата', width: 170 },
-  { id: 'description', label: 'Описание', width: 350 },
-  { id: 'category', label: 'Категория', width: 200 },
-  { id: 'time', label: 'Время', width: 150 },
-  { id: 'duration', label: 'Длительность', width: 130 },
+  { id: 'date', width: 170 },
+  { id: 'description', width: 350 },
+  { id: 'category', width: 200 },
+  { id: 'time', width: 150 },
+  { id: 'duration', width: 130 },
 ];
 
 export const MIN_WIDTH = 60;

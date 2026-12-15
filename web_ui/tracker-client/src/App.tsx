@@ -3,17 +3,19 @@ import { CategoryList } from './components/CategoryList';
 import { CategoryManager } from './components/CategoryManager';
 import { FilterTags } from './components/FilterTags';
 import { Icon, Logo } from './components/Icon';
+import { LangSwitch } from './components/LangSwitch';
 import { PeriodPicker } from './components/PeriodPicker';
 import { SignIn } from './components/SignIn';
 import { TaskTable } from './components/TaskTable';
 import { UserMenu } from './components/UserMenu';
 import {
-  NO_CATEGORY, NO_CATEGORY_NAME, type SortDir, type SortKey, type Task,
+  NO_CATEGORY, type SortDir, type SortKey, type Task,
   byCategory, filterByCategories, sortTasks, summarize,
 } from './lib/aggregate';
 import { AuthError, type Category, type User, fetchCategories, fetchMe, fetchTasks } from './lib/api';
 import { categoryColors } from './lib/colors';
 import { formatDuration } from './lib/format';
+import { t, useLang } from './lib/i18n';
 import { type Period, isoDate, periodRange } from './lib/period';
 import { loadToken, saveToken } from './lib/session';
 
@@ -62,13 +64,16 @@ function useLoad<T>(initial: T, load: (signal: AbortSignal) => Promise<T> | null
   return state;
 }
 
-type Session = { token: string; user: User | null; notice: string };
+/** `notice` is why the sign-in form is shown: a refused token or a failed connection. */
+type Session = { token: string; user: User | null; notice: Error | null };
 
 /** Signs in with a token kept in this browser, then shows that user's analytics. */
 export default function App() {
-  const [session, setSession] = useState<Session>(() => ({ token: loadToken(), user: null, notice: '' }));
+  const lang = useLang();
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
+  const [session, setSession] = useState<Session>(() => ({ token: loadToken(), user: null, notice: null }));
 
-  const signOut = useCallback((notice = '') => {
+  const signOut = useCallback((notice: Error | null = null) => {
     saveToken('');
     setSession({ token: '', user: null, notice });
   }, []);
@@ -82,8 +87,8 @@ export default function App() {
       (me) => setSession((s) => (s.token === token ? { ...s, user: me } : s)),
       (e: Error) => {
         if (controller.signal.aborted) return;
-        if (e instanceof AuthError) signOut('Токен больше не действует. Войдите заново.');
-        else setSession((s) => ({ ...s, notice: `Не удалось связаться с сервером: ${e.message}` }));
+        if (e instanceof AuthError) signOut(e);
+        else setSession((s) => ({ ...s, notice: e }));
       },
     );
     return () => controller.abort();
@@ -93,15 +98,17 @@ export default function App() {
     return (
       <SignIn notice={session.notice} onSignedIn={(value, me) => {
         saveToken(value);
-        setSession({ token: value, user: me, notice: '' });
+        setSession({ token: value, user: me, notice: null });
       }} />
     );
   }
-  if (!user) return <div className="signin-page muted" aria-busy="true">Загрузка…</div>;
+  if (!user) return <div className="signin-page muted" aria-busy="true">{t.loading}</div>;
   return <Analytics token={token} user={user} onSignOut={signOut} />;
 }
 
-function Analytics({ token, user, onSignOut }: { token: string; user: User; onSignOut: (notice?: string) => void }) {
+function Analytics({ token, user, onSignOut }: { token: string; user: User; onSignOut: (notice?: Error) => void }) {
+  // In the deps below, because the name of "no category" depends on the language.
+  const lang = useLang();
   const now = useNow();
   const today = isoDate(now);
   const [period, setPeriod] = useState<Period>({ kind: 'month', offset: 0 });
@@ -129,14 +136,14 @@ function Analytics({ token, user, onSignOut }: { token: string; user: User; onSi
   useEffect(() => setShown(PAGE), [first, last, selected, query, sort]);
 
   const colors = useMemo(() => categoryColors(categories.data.map((c) => c.id)), [categories.data]);
-  const names = useMemo(() => new Map([[NO_CATEGORY, NO_CATEGORY_NAME],
-    ...categories.data.map((c) => [String(c.id), c.name] as [string, string])]), [categories.data]);
+  const names = useMemo(() => new Map([[NO_CATEGORY, t.noCategory],
+    ...categories.data.map((c) => [String(c.id), c.name] as [string, string])]), [categories.data, lang]);
 
-  const totals = useMemo(() => byCategory(periodTasks.data, now), [periodTasks.data, now]);
+  const totals = useMemo(() => byCategory(periodTasks.data, now), [periodTasks.data, now, lang]);
   const searched = query ? found.data ?? [] : periodTasks.data;
   const visible = useMemo(() => filterByCategories(searched, selected), [searched, selected]);
   const summary = summarize(visible, now);
-  const rows = useMemo(() => sortTasks(visible, sort.key, sort.dir, now), [visible, sort, now]);
+  const rows = useMemo(() => sortTasks(visible, sort.key, sort.dir, now), [visible, sort, now, lang]);
 
   const toggle = useCallback((key: string) => setSelected((prev) => {
     const next = new Set(prev);
@@ -150,7 +157,7 @@ function Analytics({ token, user, onSignOut }: { token: string; user: User; onSi
   const error = periodTasks.error || found.error || categories.error;
   // The token was replaced or removed on the server while the page was open.
   useEffect(() => {
-    if (error instanceof AuthError) onSignOut('Токен больше не действует. Войдите заново.');
+    if (error instanceof AuthError) onSignOut(error);
   }, [error, onSignOut]);
   const loading = periodTasks.loading || (Boolean(query) && found.loading);
 
@@ -159,10 +166,11 @@ function Analytics({ token, user, onSignOut }: { token: string; user: User; onSi
       <header className="top">
         <div className="brand"><Logo /><span>Tracker</span></div>
         <PeriodPicker period={period} today={now} onChange={setPeriod} />
-        <button className="btn icon-btn" title="Обновить" aria-label="Обновить" disabled={loading}
+        <button className="btn icon-btn" title={t.refresh} aria-label={t.refresh} disabled={loading}
           onClick={() => setReload((n) => n + 1)}>
           <span className={loading ? 'spin' : undefined}><Icon name="refresh" /></span>
         </button>
+        <LangSwitch />
         <UserMenu user={user} onManageCategories={() => setManaging(true)} onSignOut={() => onSignOut()} />
       </header>
 
@@ -173,15 +181,15 @@ function Analytics({ token, user, onSignOut }: { token: string; user: User; onSi
             setSelected((prev) => { const next = new Set(prev); next.delete(String(id)); return next; });
             setReload((n) => n + 1);
           }}
-          onAuthError={() => onSignOut('Токен больше не действует. Войдите заново.')} />
+          onAuthError={onSignOut} />
       )}
 
-      {error && <div className="panel error" role="alert">Не удалось загрузить данные: {error.message}</div>}
+      {error && <div className="panel error" role="alert">{t.loadFailed(error.message)}</div>}
 
       <section className="panel cards" aria-busy={periodTasks.loading}>
-        <Card label="Всего за период" value={formatDuration(summary.total)} />
-        <Card label="Задач" value={String(summary.count)} />
-        <Card label="В среднем за рабочий день" value={formatDuration(summary.perWorkday)} />
+        <Card label={t.totalForPeriod} value={formatDuration(summary.total)} />
+        <Card label={t.taskCount} value={String(summary.count)} />
+        <Card label={t.perWorkday} value={formatDuration(summary.perWorkday)} />
       </section>
 
       <CategoryList totals={totals} colors={colors} selected={selected} onToggle={toggle} />
