@@ -101,6 +101,24 @@ const ru = {
   searchPlaceholder: 'Поиск по описанию',
   searchHint: 'Ищет без учёта регистра',
   reset: 'Сбросить',
+
+  actions: 'Действия',
+  editTask: 'Изменить задачу',
+  editTaskNamed: (name: string) => `Изменить задачу ${name}`,
+  start: 'Начало',
+  finish: 'Конец',
+  save: 'Сохранить',
+  saving: 'Сохраняем…',
+  saveFailed: (reason: string) => `Не удалось сохранить задачу: ${reason}`,
+  formErrors: {
+    noDescription: 'Введите описание',
+    badTime: 'Укажите дату и время полностью',
+    finishBeforeStart: 'Конец раньше начала',
+  },
+  taskIsRunning: 'Задача ещё идёт: оставьте конец пустым, чтобы она продолжилась. Если она запущена в окне Tracker, при остановке окно запишет свои значения поверх этих.',
+  overlaps: 'Пересекается с другими задачами. Сохранить всё равно можно.',
+  andMore: (n: number) => `и ещё ${n}`,
+  overlapsUnknown: 'Не удалось проверить пересечения с другими задачами. Сохранить всё равно можно.',
 };
 
 type Strings = typeof ru;
@@ -195,6 +213,24 @@ const en: Strings = {
   searchPlaceholder: 'Search descriptions',
   searchHint: 'Ignores letter case',
   reset: 'Reset',
+
+  actions: 'Actions',
+  editTask: 'Edit task',
+  editTaskNamed: (name) => `Edit task ${name}`,
+  start: 'Start',
+  finish: 'Finish',
+  save: 'Save',
+  saving: 'Saving…',
+  saveFailed: (reason) => `Could not save the task: ${reason}`,
+  formErrors: {
+    noDescription: 'Enter a description',
+    badTime: 'Enter the full date and time',
+    finishBeforeStart: 'The finish is before the start',
+  },
+  taskIsRunning: 'This task is still running: leave the finish empty to keep it going. If it runs in the Tracker window, stopping it there will overwrite these values.',
+  overlaps: 'Overlaps with other tasks. You can still save.',
+  andMore: (n) => `and ${n} more`,
+  overlapsUnknown: 'Could not check for overlaps with other tasks. You can still save.',
 };
 
 const STRINGS: Record<Lang, Strings> = { en, ru };

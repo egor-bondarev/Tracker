@@ -59,6 +59,9 @@ input { font: inherit; }
 .btn:hover:not(:disabled) { background: var(--hover); }
 .btn:disabled { opacity: 0.4; cursor: default; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; justify-content: center; }
+.btn.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(0.9); }
+/* The light green of the dark theme needs dark text for contrast. */
+@media (prefers-color-scheme: dark) { .btn.primary { color: var(--bg); } }
 .icon-btn { padding: 6px 7px; }
 .icon { flex: none; }
 
@@ -184,6 +187,16 @@ tfoot td:last-child { font-size: 13px; }
 /* Columns keep the widths the user gave them; a wider table scrolls inside the panel. */
 .table-scroll { overflow-x: auto; }
 .filler { padding: 0 !important; }
+/* Stays at the visible right edge when the table scrolls sideways. */
+.task-row .filler { position: sticky; right: 0; text-align: right; overflow: visible; }
+.task-row:hover, .task-row:hover .filler { background: var(--hover); }
+.task-row .filler:has(:focus-visible) { background: var(--surface); }
+.edit-btn { margin: 2px 8px; vertical-align: middle; opacity: 0; }
+.task-row:hover .edit-btn, .edit-btn:focus-visible { opacity: 1; }
+@media (hover: none) {
+  .edit-btn { opacity: 1; }
+  .task-row .filler { background: var(--surface); }
+}
 th[draggable='true'] { cursor: grab; }
 th.dragging { opacity: 0.45; }
 th.drop-before { box-shadow: inset 3px 0 0 var(--accent); }
@@ -229,9 +242,12 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
      widths are for wide screens and dragging is not offered here. */
   table.task-table { table-layout: auto; min-width: 0 !important; }
   .task-table col { width: auto !important; }
-  .time-col, .filler, .col-grip { display: none; }
+  .time-col, .col-grip { display: none; }
+  .task-table col.filler { width: 44px !important; }
+  .task-row .filler { position: static; background: none; }
+  .edit-btn { width: 44px; height: 44px; margin: 0; justify-content: center; border: 0; background: none; opacity: 1; }
   .task-table th { cursor: default; }
-  tbody td.desc-col { white-space: normal; }
+  tbody td.desc-col, tbody td.cat-col { white-space: normal; }
   .search-pop { width: 240px; }
 }
 
@@ -298,3 +314,20 @@ mark { background: var(--mark); color: inherit; border-radius: 2px; }
 }
 .choice-select select:disabled { opacity: 0.5; cursor: not-allowed; }
 .choice-select select[aria-invalid='true'] { border-color: var(--danger); }
+
+.edit-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.edit-fields .wide { grid-column: 1 / -1; margin: 0; }
+.edit-fields input, .edit-fields select {
+  width: 100%; min-width: 0; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 6px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 14px;
+}
+.edit-fields select { cursor: pointer; }
+.edit-fields [aria-invalid='true'] { border-color: var(--danger); }
+.overlaps { font-size: 13px; }
+.overlaps:not(:empty) { padding: 8px 10px; border-radius: 6px; background: var(--mark); }
+.overlaps p, .overlaps ul { margin: 0; }
+.overlaps ul { padding-left: 18px; overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .edit-fields { grid-template-columns: 1fr; }
+  .edit-fields input, .edit-fields select, .dialog-foot .btn { min-height: 44px; }
+}

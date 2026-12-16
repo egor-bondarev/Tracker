@@ -24,16 +24,19 @@ interface Props {
   highlight: string;
   searching: boolean;
   onSearch: (text: string) => void;
+  onEdit: (task: Task) => void;
   onMore: () => void;
 }
 
 type Sort = { key: SortKey; dir: SortDir };
 
+/** Room for the edit button at the right edge. */
+const ACTION_WIDTH = 44;
 /** Columns whose values line up on the right. */
 const NUMERIC = new Set<ColumnId>(['time', 'duration']);
 const SORT_KEYS: Partial<Record<ColumnId, SortKey>> = { date: 'date', category: 'category', duration: 'duration' };
 const CLASSES: Record<ColumnId, string> = {
-  date: '', description: 'desc-col', category: '', time: 'm time-col', duration: 'm',
+  date: '', description: 'desc-col', category: 'cat-col', time: 'm time-col', duration: 'm',
 };
 
 export function TaskTable(props: Props) {
@@ -44,7 +47,7 @@ export function TaskTable(props: Props) {
     saveLayout(next);
   }, []);
   const columns = visibleColumns(layout);
-  const tableWidth = columns.reduce((sum, id) => sum + widthOf(layout, id), 0);
+  const tableWidth = columns.reduce((sum, id) => sum + widthOf(layout, id), ACTION_WIDTH);
 
   // Drag a header onto another one to move the column there.
   const [dragging, setDragging] = useState<ColumnId | null>(null);
@@ -152,16 +155,21 @@ export function TaskTable(props: Props) {
                     }} />
                 </th>
               ))}
-              <th className="filler" aria-hidden="true" />
+              <th className="filler"><span className="sr-only">{t.actions}</span></th>
             </tr>
           </thead>
           <tbody>
-            {tasks.slice(0, shown).map((t) => (
-              <tr key={t.id}>
+            {tasks.slice(0, shown).map((task) => (
+              <tr key={task.id} className="task-row">
                 {columns.map((id) => (
-                  <td key={id} className={CLASSES[id] || undefined} title={cellTitle(id, t)}>{cell(id, t)}</td>
+                  <td key={id} className={CLASSES[id] || undefined} title={cellTitle(id, task)}>{cell(id, task)}</td>
                 ))}
-                <td className="filler" />
+                <td className="filler">
+                  <button className="btn icon-btn edit-btn" title={t.editTask}
+                    aria-label={t.editTaskNamed(task.description)} onClick={() => props.onEdit(task)}>
+                    <Icon name="pencil" />
+                  </button>
+                </td>
               </tr>
             ))}
             {tasks.length === 0 && <tr><td colSpan={columns.length + 1} className="empty">{t.noTasks}</td></tr>}
