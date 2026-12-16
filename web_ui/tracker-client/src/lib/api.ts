@@ -68,19 +68,37 @@ export async function fetchCategories(token: string, signal?: AbortSignal): Prom
 /** What happens to a deleted category's tasks: moved to another category, or left without one. */
 export type TasksFate = { moveTo: number } | 'detach';
 
-/** Deletes a category through the record API, which nginx serves on the same origin under /api. */
 export async function deleteCategory(token: string, id: number, fate?: TasksFate): Promise<void> {
   const params = new URLSearchParams();
   if (fate === 'detach') params.set('detach_tasks', 'true');
   else if (fate) params.set('move_to', String(fate.moveTo));
   const query = params.size ? `?${params}` : '';
-  const response = await fetch(`/api/categories/${id}${query}`, {
-    method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
+  await record(token, 'DELETE', `/api/categories/${id}${query}`);
+}
+
+/** Fields to change, named as the record API expects them. */
+export interface TaskChanges {
+  description?: string;
+  category_id?: number | null;
+  start_timestamp?: string;
+  finish_timestamp?: string;
+}
+
+export async function updateTask(token: string, id: number, changes: TaskChanges): Promise<void> {
+  await record(token, 'PATCH', `/api/tasks/${id}`, changes);
+}
+
+/** Calls the record API, which nginx serves on the same origin under /api. */
+async function record(token: string, method: string, url: string, body?: unknown): Promise<void> {
+  const response = await fetch(url, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
   });
   if (response.status === 401) throw new AuthError('Invalid token');
   if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    const detail = typeof body?.detail === 'string' ? body.detail : '';
+    const answer = await response.json().catch(() => null);
+    const detail = typeof answer?.detail === 'string' ? answer.detail : '';
     throw new Error(detail || `HTTP ${response.status}`);
   }
 }

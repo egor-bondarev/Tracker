@@ -10,7 +10,7 @@ export interface Column {
 
 export const COLUMNS: readonly Column[] = [
   { id: 'date', width: 170 },
-  { id: 'description', width: 350 },
+  { id: 'description', width: 310 },
   { id: 'category', width: 200 },
   { id: 'time', width: 150 },
   { id: 'duration', width: 130 },

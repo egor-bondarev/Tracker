@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AuthError, deleteCategory, fetchCategories, fetchMe } from './api';
+import { AuthError, deleteCategory, fetchCategories, fetchMe, updateTask } from './api';
 
 function respond(body: unknown, status = 200) {
   const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify(body), { status }));
@@ -59,5 +59,22 @@ describe('deleteCategory', () => {
   it('turns 401 into AuthError', async () => {
     respond({ detail: 'Missing or invalid token.' }, 401);
     await expect(deleteCategory('token', 7)).rejects.toBeInstanceOf(AuthError);
+  });
+});
+
+describe('updateTask', () => {
+  it('sends PATCH with the changed fields only', async () => {
+    const fetchMock = respond({ id: 7 });
+    await updateTask('secret-token', 7, { category_id: null });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/tasks/7');
+    expect(init.method).toBe('PATCH');
+    expect(init.headers).toEqual({ Authorization: 'Bearer secret-token', 'Content-Type': 'application/json' });
+    expect(init.body).toBe('{"category_id":null}');
+  });
+
+  it('shows the server detail on failure', async () => {
+    respond({ detail: 'Finish time is before start time.' }, 422);
+    await expect(updateTask('token', 7, {})).rejects.toThrow('before start');
   });
 });

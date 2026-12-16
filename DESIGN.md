@@ -29,6 +29,9 @@ times and durations, where digits have to line up.
 ## Layout
 
 - Web: one left-aligned column up to 1040px. The header wraps when it runs out of room.
+- Web: actions on one task sit at the right end of its row. They appear on hover and keyboard
+  focus, and are always visible on touch screens. Editing opens in a dialog, like deleting a
+  category. Errors block saving; warnings (overlapping tasks) are shown on amber and do not.
 - Desktop: a window as small as 170px, 24px controls, one setting per row.
 
 ## Language

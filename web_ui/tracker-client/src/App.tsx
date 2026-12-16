@@ -6,8 +6,10 @@ import { Icon, Logo } from './components/Icon';
 import { LangSwitch } from './components/LangSwitch';
 import { PeriodPicker } from './components/PeriodPicker';
 import { SignIn } from './components/SignIn';
+import { TaskEditor } from './components/TaskEditor';
 import { TaskTable } from './components/TaskTable';
 import { UserMenu } from './components/UserMenu';
+import { useLoad } from './components/useLoad';
 import {
   NO_CATEGORY, type SortDir, type SortKey, type Task,
   byCategory, filterByCategories, sortTasks, summarize,
@@ -38,30 +40,6 @@ function useNow(): Date {
     return () => clearInterval(timer);
   }, []);
   return now;
-}
-
-type Load<T> = { data: T; loading: boolean; error: Error | null };
-
-/** Runs load whenever deps change; a newer request cancels the older one. */
-function useLoad<T>(initial: T, load: (signal: AbortSignal) => Promise<T> | null, deps: unknown[]): Load<T> {
-  const [state, setState] = useState<Load<T>>({ data: initial, loading: true, error: null });
-  useEffect(() => {
-    const controller = new AbortController();
-    const request = load(controller.signal);
-    if (!request) {
-      setState({ data: initial, loading: false, error: null });
-      return;
-    }
-    setState((s) => ({ ...s, loading: true, error: null }));
-    request.then(
-      (data) => setState({ data, loading: false, error: null }),
-      (e: Error) => {
-        if (!controller.signal.aborted) setState((s) => ({ ...s, loading: false, error: e }));
-      },
-    );
-    return () => controller.abort();
-  }, deps); // eslint-disable-line react-hooks/exhaustive-deps
-  return state;
 }
 
 /** `notice` is why the sign-in form is shown: a refused token or a failed connection. */
@@ -119,6 +97,7 @@ function Analytics({ token, user, onSignOut }: { token: string; user: User; onSi
   // Bumped by the refresh button to fetch the same period again.
   const [reload, setReload] = useState(0);
   const [managing, setManaging] = useState(false);
+  const [editing, setEditing] = useState<Task | null>(null);
 
   const range = periodRange(period, now);
   const first = isoDate(range.start);
@@ -184,6 +163,11 @@ function Analytics({ token, user, onSignOut }: { token: string; user: User; onSi
           onAuthError={onSignOut} />
       )}
 
+      {editing && (
+        <TaskEditor token={token} task={editing} categories={categories.data} now={now}
+          onClose={() => setEditing(null)} onSaved={() => setReload((n) => n + 1)} onAuthError={onSignOut} />
+      )}
+
       {error && <div className="panel error" role="alert">{t.loadFailed(error.message)}</div>}
 
       <section className="panel cards" aria-busy={periodTasks.loading}>
@@ -203,7 +187,7 @@ function Analytics({ token, user, onSignOut }: { token: string; user: User; onSi
       <TaskTable tasks={rows} total={summary.total} shown={shown} now={now} colors={colors}
         sort={sort} onSort={onSort} search={search} highlight={query}
         searching={Boolean(query) && found.loading} onSearch={setSearch}
-        onMore={() => setShown((n) => n + PAGE)} />
+        onEdit={setEditing} onMore={() => setShown((n) => n + PAGE)} />
     </div>
   );
 }
